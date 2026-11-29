@@ -44,6 +44,14 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="hostelcare_custom_channel" />
+        <!-- Native WhatsApp-Fidelity MessagingService with MessagingStyle -->
+        <service
+            android:name="com.hostelcare.app.HostelCareMessagingService"
+            android:exported="false">
+            <intent-filter android:priority="1000">
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- Permissions -->
