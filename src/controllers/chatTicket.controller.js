@@ -795,9 +795,7 @@ async function testChatPush(req, res) {
     const notifBody = stackLines.join("\n");
     const latestMessage = stackLines[stackLines.length - 1] || "New message";
     const stableTag = `chat_${ticketId || "test_alert"}`;
-    const titleWithCount = stackLines.length > 1
-      ? `💬 Gayatri · Support (${stackLines.length})`
-      : "💬 Gayatri · Support";
+    const titleWithCount = "💬 Gayatri · Support";
 
     const report = await sendPushToSessions(
       devices.map((d) => ({

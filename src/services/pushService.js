@@ -159,15 +159,29 @@ async function sendPushToSessions(sessions, payload) {
       const rawImg = (payload.imageUrl || payload.image || "").trim();
       const validImg = rawImg.startsWith("http://") || rawImg.startsWith("https://") ? rawImg : undefined;
 
+      // Check if this push is a chat message destined for native WhatsApp MessagingStyle rendering
+      const isChat = payload.data?.type === "chat_message" || Boolean(payload.data?.ticketId) || payload.channelId === "chat_messages";
+
+      // Clean sender title: avoid appending "(7)" to title text since unread count is rendered as native [ N v ] pill badge
+      const cleanTitle = (payload.title || "HostelCare").replace(/\s*\(\d+\)$/, "");
+
       // Construct High Priority Android FCM payload designed to penetrate Android Deep Doze Mode
+      // IMPORTANT FOR CHAT: Android OS Google Play Services intercepts notifications if a top-level "notification"
+      // object is present while app is backgrounded, bypassing our native HostelCareMessagingService!
+      // By sending DATA-ONLY payload for chat messages, Android OS wakes up HostelCareMessagingService.onMessageReceived()
+      // to render true WhatsApp NotificationCompat.MessagingStyle with dynamic [N v] pill badges and vertical stacking.
       const baseFcmPayload = {
-        notification: {
-          title: payload.title || "HostelCare",
-          body: payload.body || "",
-          ...(validImg ? { imageUrl: validImg } : {}),
-        },
+        ...(isChat
+          ? {}
+          : {
+              notification: {
+                title: payload.title || "HostelCare",
+                body: payload.body || "",
+                ...(validImg ? { imageUrl: validImg } : {}),
+              },
+            }),
         data: {
-          title: payload.title || "HostelCare",
+          title: cleanTitle,
           body: payload.body || "",
           route: payload.route || "/",
           imageUrl: validImg || "",
@@ -176,25 +190,34 @@ async function sendPushToSessions(sessions, payload) {
           bigPicture: validImg || "",
           sentAt: new Date().toISOString(),
           ...(payload.data || {}),
+          senderName: payload.data?.senderName || cleanTitle,
+          latestMessage: payload.data?.latestMessage || payload.body || "",
+          lines: payload.data?.lines || JSON.stringify([payload.body || ""]),
+          unreadCount: String(payload.data?.unreadCount || payload.notificationCount || "1"),
+          type: isChat ? "chat_message" : (payload.data?.type || "general"),
         },
         android: {
           priority: "high",
           ttl: 7200, // 2-hour TTL to ensure delivery as soon as device surfaces
-          notification: {
-            channelId: payload.channelId || "hostelcare_custom_channel",
-            sound: "default",
-            icon: "ic_stat_hostelcare",
-            color: "#C07660",
-            defaultSound: true,
-            defaultVibrateTimings: true,
-            notificationPriority: "PRIORITY_MAX",
-            visibility: "PUBLIC",
-            tag: payload.tag || (payload.data?.slotKey ? "hostelcare_meal_" + payload.data.slotKey : undefined),
-            notificationCount: typeof payload.notificationCount === "number"
-              ? payload.notificationCount
-              : (payload.data?.unreadCount && !isNaN(Number(payload.data.unreadCount)) ? Number(payload.data.unreadCount) : undefined),
-            ...(validImg ? { imageUrl: validImg } : {}),
-          },
+          ...(isChat
+            ? {}
+            : {
+                notification: {
+                  channelId: payload.channelId || "hostelcare_custom_channel",
+                  sound: "default",
+                  icon: "ic_stat_hostelcare",
+                  color: "#C07660",
+                  defaultSound: true,
+                  defaultVibrateTimings: true,
+                  notificationPriority: "PRIORITY_MAX",
+                  visibility: "PUBLIC",
+                  tag: payload.tag || (payload.data?.slotKey ? "hostelcare_meal_" + payload.data.slotKey : undefined),
+                  notificationCount: typeof payload.notificationCount === "number"
+                    ? payload.notificationCount
+                    : (payload.data?.unreadCount && !isNaN(Number(payload.data.unreadCount)) ? Number(payload.data.unreadCount) : undefined),
+                  ...(validImg ? { imageUrl: validImg } : {}),
+                },
+              }),
         },
       };
 

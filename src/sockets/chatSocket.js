@@ -89,7 +89,9 @@ async function dispatchDevChatPushNotification(ticket, msg, sender, contentType,
       : [currentPreview];
 
     const notifBody = lines.join("\n");
-    const titleWithCount = lines.length > 1 ? `${notifTitle} (${lines.length})` : notifTitle;
+    // Native Android MessagingStyle renders the unread badge as dynamic [ N v ] pill via setNumber(),
+    // so we keep the sender title clean without ugly hardcoded "(7)" in the title text!
+    const titleWithCount = notifTitle;
 
     const chatRoute = `/chat?ticketId=${ticket.ticketId}`;
 
