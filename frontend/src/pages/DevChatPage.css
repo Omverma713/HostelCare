@@ -98,12 +98,48 @@ html:not(.dark-theme) .devchat-root:not(.dark-theme) {
   --doodle-url: url('/whatsapp-doodle-light.svg');
 }
 
-/* ─── 2. Fullscreen Container Layout ──────────────────────────────────────── */
+/* ─── 2. Fullscreen Container Layout & Locked Chat Viewport (Zero Page Scroll) ─── */
+.app-shell.chat-app-shell {
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+.workspace-layout.chat-layout {
+  height: calc(100vh - 64px) !important;
+  height: calc(100dvh - 64px) !important;
+  max-height: calc(100vh - 64px) !important;
+  max-height: calc(100dvh - 64px) !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex: 1 1 0% !important;
+  padding: 0 24px 16px 24px !important;
+  margin: 0 auto !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.chat-viewport {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 0% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
 .devchat-root {
   height: 100%;
   width: 100%;
   flex: 1 1 0%;
   min-height: 0;
+  max-height: 100%;
   background: var(--wa-bg-deep);
   color: var(--wa-text-primary);
   display: flex;
@@ -121,6 +157,7 @@ html:not(.dark-theme) .devchat-root:not(.dark-theme) {
   height: 100%;
   flex: 1 1 0%;
   min-height: 0;
+  max-height: 100%;
   margin: 0;
   padding: 0;
   position: relative;
@@ -376,8 +413,11 @@ html:not(.dark-theme) .devchat-root:not(.dark-theme) {
 }
 
 .devchat-tickets-list {
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -559,6 +599,8 @@ html:not(.dark-theme) .devchat-root:not(.dark-theme) {
   flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
   padding: 1rem 1.25rem;
   display: flex;
   flex-direction: column;

@@ -305,7 +305,17 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div
+      className={`app-shell ${isChat ? 'chat-app-shell' : ''}`}
+      style={{
+        minHeight: '100vh',
+        height: isChat ? '100vh' : 'auto',
+        maxHeight: isChat ? '100vh' : 'none',
+        overflow: isChat ? 'hidden' : 'visible',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
       {/* 1. TOP NAVBAR */}
       <header className="top-navbar">
         {isHome ? (
