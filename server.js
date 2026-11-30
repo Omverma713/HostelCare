@@ -23,6 +23,10 @@ async function start() {
     const io = initChatSocket(server);
     app.set("io", io);
 
+    // Initialize WebRTC HD voice & video calling signaling engine
+    const { initCallingSocket } = require("./src/calling/callingSocket");
+    initCallingSocket(io);
+
     server.listen(PORT, () => {
         console.log(`HostelCare server with Real-Time Socket.IO running on port ${PORT}`);
     });

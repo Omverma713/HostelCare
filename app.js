@@ -17,6 +17,7 @@ const chatTicketRouter  = require("./src/routes/chatTicket.route");
 const cbtRouter         = require("./src/routes/cbt.route");
 const academicRouter    = require("./src/routes/academic.route");
 const iterNoticeRouter  = require("./src/routes/iterNotice.route");
+const callingRouter     = require("./src/calling/calling.route");
 
 const app = express();
 
@@ -242,6 +243,7 @@ app.use("/api/v1/chat", chatTicketRouter);
 app.use("/api/v1/cbt", cbtRouter);
 app.use("/api/v1/academics/iter-notices", iterNoticeRouter);
 app.use("/api/v1/academics", academicRouter);
+app.use("/api/v1/calling", callingRouter);
 
 // ─── 7. Centralized Error Handler ────────────────────────────────────────────
 // Express 5 propagates async errors automatically — this handler catches them

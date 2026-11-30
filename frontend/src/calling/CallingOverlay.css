@@ -1,0 +1,477 @@
+/* CallingOverlay.css — Luxury Warm Linen & Espresso Calling Interface */
+
+.hc-call-overlay-root {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  user-select: none;
+}
+
+/* ============================================================
+   1. INCOMING CALL FLOATING CARD (WHATSAPP / LUXURY STYLE)
+   ============================================================ */
+.hc-call-incoming-card {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 92%;
+  max-width: 440px;
+  background: rgba(28, 22, 20, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(226, 198, 175, 0.25);
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: slideDownIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDownIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.hc-call-incoming-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hc-call-avatar-wrapper {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.hc-call-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7b1113, #430a0b);
+  border: 2px solid rgba(230, 200, 175, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: #fff4eb;
+  box-shadow: 0 4px 14px rgba(123, 17, 19, 0.4);
+}
+
+.hc-call-pulse-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(74, 222, 128, 0.6);
+  animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.9);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+.hc-call-incoming-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.hc-call-incoming-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #22c55e;
+  margin-bottom: 3px;
+}
+
+.hc-call-incoming-badge.video {
+  color: #38bdf8;
+}
+
+.hc-call-incoming-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fdfbf7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.hc-call-incoming-role {
+  font-size: 0.82rem;
+  color: rgba(238, 228, 219, 0.75);
+  margin-top: 2px;
+}
+
+.hc-call-incoming-ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  color: #fbbf24;
+  margin-top: 6px;
+}
+
+.hc-call-incoming-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.hc-call-btn-decline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.hc-call-btn-decline:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.hc-call-btn-accept {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  color: #ffffff;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.35);
+  transition: all 0.2s;
+}
+
+.hc-call-btn-accept:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(22, 163, 74, 0.5);
+}
+
+/* ============================================================
+   2. OUTGOING CALL / FULL ACTIVE CALL VIEWPORT
+   ============================================================ */
+.hc-call-fullscreen {
+  position: fixed;
+  inset: 0;
+  background: #0f0d0c;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  z-index: 999999;
+}
+
+/* Anti-Leak Live Watermark */
+.hc-call-watermark-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-around;
+  opacity: 0.12;
+  overflow: hidden;
+}
+
+.hc-call-watermark-tag {
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  transform: rotate(-25deg);
+  padding: 30px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* Remote Video Display */
+.hc-call-remote-video-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #0a0808;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hc-call-remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Local Video PiP */
+.hc-call-local-pip {
+  position: absolute;
+  top: 70px;
+  right: 20px;
+  width: 130px;
+  height: 180px;
+  background: #1c1614;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  z-index: 20;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.hc-call-local-pip:hover {
+  transform: scale(1.03);
+}
+
+.hc-call-local-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* Mirror selfie camera */
+}
+
+/* Audio-only or Camera Off Mode */
+.hc-call-audio-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #231b18 0%, #0c0a09 100%);
+  gap: 20px;
+  z-index: 5;
+}
+
+.hc-call-audio-avatar {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7b1113, #450a0a);
+  border: 3px solid rgba(226, 198, 175, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #fff4eb;
+  box-shadow: 0 0 50px rgba(123, 17, 19, 0.5);
+}
+
+.hc-call-sound-wave {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+}
+
+.hc-call-wave-bar {
+  width: 4px;
+  background: #e2c6af;
+  border-radius: 2px;
+  animation: waveAnimation 1.2s ease-in-out infinite;
+}
+
+.hc-call-wave-bar:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.hc-call-wave-bar:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.hc-call-wave-bar:nth-child(4) {
+  animation-delay: 0.6s;
+}
+.hc-call-wave-bar:nth-child(5) {
+  animation-delay: 0.8s;
+}
+
+@keyframes waveAnimation {
+  0%, 100% {
+    height: 8px;
+    opacity: 0.3;
+  }
+  50% {
+    height: 28px;
+    opacity: 1;
+  }
+}
+
+/* Call Header Overlay */
+.hc-call-header {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 24px 12px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
+}
+
+.hc-call-header-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.hc-call-header-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.hc-call-header-sub {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.hc-call-security-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(22, 163, 74, 0.2);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  color: #4ade80;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Floating Bottom Control Bar */
+.hc-call-bottom-dock {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, transparent 100%);
+}
+
+.hc-call-action-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.hc-call-action-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
+}
+
+.hc-call-action-btn.active-off {
+  background: #f87171;
+  color: #ffffff;
+  border-color: #ef4444;
+}
+
+.hc-call-action-btn.hangup {
+  width: 60px;
+  height: 60px;
+  background: #dc2626;
+  border-color: #ef4444;
+  box-shadow: 0 4px 20px rgba(220, 38, 38, 0.5);
+}
+
+.hc-call-action-btn.hangup:hover {
+  background: #b91c1c;
+  transform: scale(1.05);
+}
+
+/* Status Notifications / Quick Toast */
+.hc-call-status-toast {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(18, 14, 13, 0.92);
+  border: 1px solid rgba(226, 198, 175, 0.3);
+  padding: 16px 28px;
+  border-radius: 20px;
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 600;
+  z-index: 30;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 640px) {
+  .hc-call-local-pip {
+    top: 80px;
+    right: 14px;
+    width: 95px;
+    height: 135px;
+  }
+
+  .hc-call-action-btn {
+    width: 46px;
+    height: 46px;
+  }
+
+  .hc-call-action-btn.hangup {
+    width: 54px;
+    height: 54px;
+  }
+}

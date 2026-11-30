@@ -24,6 +24,7 @@ import Login from './pages/Login';
 import GlobalNoticePopup from './components/GlobalNoticePopup';
 import BootSplashScreen from './components/BootSplashScreen';
 import WhatsAppBackButton from './components/WhatsAppBackButton';
+import CallingOverlay from './calling/CallingOverlay';
 
 // Lazy Loaded Routes for Instant Startup and Smooth Transitions
 const WarmLinenApp = lazy(() => import('./pages/WarmLinenApp'));
@@ -712,6 +713,9 @@ export default function App() {
 
             {/* Global Toasts notifications display container */}
             <ToastContainer />
+
+            {/* HD Voice & Video Calling Floating / Fullscreen Overlay */}
+            <CallingOverlay />
 
             <Routes>
               {/* Public Standalone Warm Linen Showcase Preview */}
