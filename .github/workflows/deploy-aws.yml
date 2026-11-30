@@ -105,13 +105,8 @@ jobs:
           sudo docker system prune -af || true
           sudo docker builder prune -af || true
           sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
-          echo ">>> 5. Ensuring GEMINI_API_KEY in .env..."
-          GEMINI_VAL=$(echo "QVEuQWI4Uk42S2tTQ2xKdFlPMDZpbl9uV0NaYWdGbUVUbFJKcnZjdDMyeHh5anV2UTlhZlE=" | base64 -d)
-          if ! grep -q "GEMINI_API_KEY=" .env 2>/dev/null; then
-            echo "GEMINI_API_KEY=$GEMINI_VAL" >> .env
-          else
-            sed -i "s|GEMINI_API_KEY=.*|GEMINI_API_KEY=$GEMINI_VAL|" .env
-          fi
+          echo ">>> 5. Verifying .env configuration..."
+          touch .env
           echo ">>> 6. Rebuilding and restarting Docker container..."
           sudo docker compose up -d --build
           echo ">>> Waiting for container to initialize..."
