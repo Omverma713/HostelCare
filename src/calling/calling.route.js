@@ -2,10 +2,10 @@ const express = require("express");
 const router = express.Router();
 const CallSession = require("./callSession.model");
 const callingConfig = require("./callingConfig");
-const { authenticateToken } = require("../middlewares/auth.middleware");
+const authMiddleware = require("../middleware/auth.middleware");
 
 // GET /api/v1/calling/config - Returns STUN/TURN servers & constraints
-router.get("/config", authenticateToken, (req, res) => {
+router.get("/config", authMiddleware, (req, res) => {
   return res.status(200).json({
     success: true,
     iceServers: callingConfig.iceServers,
@@ -15,7 +15,7 @@ router.get("/config", authenticateToken, (req, res) => {
 });
 
 // GET /api/v1/calling/history - Returns caller's recent call audit ledger
-router.get("/history", authenticateToken, async (req, res) => {
+router.get("/history", authMiddleware, async (req, res) => {
   try {
     const userId = req.user._id || req.user.id;
     const calls = await CallSession.find({
