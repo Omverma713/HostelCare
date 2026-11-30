@@ -272,13 +272,18 @@
 }
 
 .hc-call-local-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1); /* Mirror selfie camera */
+  transition: opacity 0.2s ease;
 }
 
 .hc-call-pip-off {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   background: #181412;
@@ -290,6 +295,7 @@
   color: rgba(255, 255, 255, 0.6);
   font-size: 0.75rem;
   font-weight: 600;
+  z-index: 2;
 }
 
 /* Audio-only or Camera Off Mode */

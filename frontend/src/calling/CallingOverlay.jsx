@@ -38,14 +38,20 @@ export default function CallingOverlay() {
   // Bind local stream to local video element
   useEffect(() => {
     if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
+      if (localVideoRef.current.srcObject !== localStream) {
+        localVideoRef.current.srcObject = localStream;
+      }
+      localVideoRef.current.play?.().catch(() => {});
     }
   }, [localStream, isVideoOff, currentCall?.status]);
 
   // Bind remote stream to remote video element
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
+      if (remoteVideoRef.current.srcObject !== remoteStream) {
+        remoteVideoRef.current.srcObject = remoteStream;
+      }
+      remoteVideoRef.current.play?.().catch(() => {});
     }
   }, [remoteStream, remoteVideoOff, currentCall?.status]);
 
@@ -157,11 +163,13 @@ export default function CallingOverlay() {
       )}
 
       {/* Media Canvas Area */}
-      {/* Remote Video Container - Keep mounted to preserve streaming playback */}
+      {/* Remote Video Container - Keep mounted with opacity to preserve GPU hardware decoding textures */}
       <div
         className="hc-call-remote-video-wrap"
         style={{
-          display: isVideo && isConnected && remoteStream && !remoteVideoOff ? "flex" : "none",
+          opacity: isVideo && isConnected && remoteStream && !remoteVideoOff ? 1 : 0,
+          pointerEvents: isVideo && isConnected && remoteStream && !remoteVideoOff ? "auto" : "none",
+          zIndex: 1,
         }}
       >
         <video
@@ -174,7 +182,7 @@ export default function CallingOverlay() {
 
       {/* Fallback Audio / Ringing / Remote-Camera-Off Stage */}
       {(!isVideo || !isConnected || !remoteStream || remoteVideoOff) && (
-        <div className="hc-call-audio-stage">
+        <div className="hc-call-audio-stage" style={{ zIndex: 2 }}>
           <div className="hc-call-audio-avatar">
             {currentCall.partnerName ? currentCall.partnerName.charAt(0).toUpperCase() : "U"}
           </div>
@@ -202,15 +210,18 @@ export default function CallingOverlay() {
       {/* Local Video Picture-in-Picture (PiP) */}
       {isVideo && localStream && (
         <div className="hc-call-local-pip" onClick={switchCamera} title="Click to Flip Camera">
-          {!isVideoOff ? (
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className="hc-call-local-video"
-            />
-          ) : (
+          <video
+            ref={localVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className="hc-call-local-video"
+            style={{
+              opacity: !isVideoOff ? 1 : 0,
+              visibility: !isVideoOff ? "visible" : "hidden",
+            }}
+          />
+          {isVideoOff && (
             <div className="hc-call-pip-off">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="1" y1="1" x2="23" y2="23"></line>

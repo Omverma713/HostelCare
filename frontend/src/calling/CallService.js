@@ -49,6 +49,7 @@ class CallService {
     this.isVideoOff = false;
     this.remoteVideoOff = false;
     this.isSpeakerOn = true;
+    this.iceCandidatesQueue = [];
 
     // Procedural Web Audio context for ringtones
     this.audioCtx = null;
@@ -176,8 +177,20 @@ class CallService {
         const { signal } = data;
         if (signal.type === "offer") {
           await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal));
+          // Drain queued ICE candidates
+          while (this.iceCandidatesQueue.length > 0) {
+            const queuedCandidate = this.iceCandidatesQueue.shift();
+            try {
+              await this.peerConnection.addIceCandidate(queuedCandidate);
+            } catch (candErr) {
+              console.warn("[CallService] Error adding queued ICE candidate:", candErr);
+            }
+          }
+
           const answer = await this.peerConnection.createAnswer();
+          answer.sdp = this.tuneSdpForLowLatency(answer.sdp);
           await this.peerConnection.setLocalDescription(answer);
+          this.applyLowLatencySenderParams();
 
           this.socket.emit("call:signal", {
             callId: this.currentCall.callId,
@@ -185,6 +198,16 @@ class CallService {
           });
         } else if (signal.type === "answer") {
           await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal));
+          // Drain queued ICE candidates
+          while (this.iceCandidatesQueue.length > 0) {
+            const queuedCandidate = this.iceCandidatesQueue.shift();
+            try {
+              await this.peerConnection.addIceCandidate(queuedCandidate);
+            } catch (candErr) {
+              console.warn("[CallService] Error adding queued ICE candidate:", candErr);
+            }
+          }
+          this.applyLowLatencySenderParams();
         }
       } catch (err) {
         console.error("[CallService] Error handling WebRTC signal:", err);
@@ -195,7 +218,12 @@ class CallService {
     this.socket.on("call:ice-candidate", async (data) => {
       if (!this.peerConnection || !data.candidate) return;
       try {
-        await this.peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+        const candidate = new RTCIceCandidate(data.candidate);
+        if (this.peerConnection.remoteDescription && this.peerConnection.remoteDescription.type) {
+          await this.peerConnection.addIceCandidate(candidate);
+        } else {
+          this.iceCandidatesQueue.push(candidate);
+        }
       } catch (err) {
         console.warn("[CallService] addIceCandidate error:", err);
       }
@@ -227,7 +255,60 @@ class CallService {
   }
 
   /**
-   * Acquire local HD media stream (Opus 48kHz audio + HD video)
+   * Optimize WebRTC SDP to eliminate playout lag and bufferbloat
+   */
+  tuneSdpForLowLatency(sdp) {
+    if (!sdp) return sdp;
+    let tuned = sdp;
+    // 1. Configure Opus Audio for instantaneous 10ms packetization & constant bitrate
+    if (tuned.includes("opus/48000")) {
+      tuned = tuned.replace(/a=rtpmap:(\d+) opus\/48000\/2/i, (match, pt) => {
+        return `${match}\r\na=fmtp:${pt} minptime=10;useinbandfec=1;cbr=1;maxaveragebitrate=32000`;
+      });
+    }
+    // 2. Cap Video Application-Specific (AS) bandwidth to 1200 kbps to prevent bufferbloat
+    if (!tuned.includes("b=AS:") && tuned.includes("m=video")) {
+      tuned = tuned.replace(/m=video ([^\r\n]+)/, "m=video $1\r\nb=AS:1200");
+    }
+    return tuned;
+  }
+
+  /**
+   * Apply hardware encoder constraints: 30fps, 900 kbps, priority high
+   */
+  applyLowLatencySenderParams() {
+    if (!this.peerConnection) return;
+    try {
+      this.peerConnection.getSenders().forEach((sender) => {
+        if (!sender.track) return;
+        if (sender.track.kind === "video") {
+          const params = sender.getParameters();
+          if (!params.encodings || params.encodings.length === 0) {
+            params.encodings = [{}];
+          }
+          params.encodings[0].maxBitrate = 900000; // 900 kbps: ultra sharp & zero queueing lag
+          params.encodings[0].maxFramerate = 30;
+          params.encodings[0].networkPriority = "high";
+          params.encodings[0].priority = "high";
+          sender.setParameters(params).catch(() => {});
+        } else if (sender.track.kind === "audio") {
+          const params = sender.getParameters();
+          if (!params.encodings || params.encodings.length === 0) {
+            params.encodings = [{}];
+          }
+          params.encodings[0].maxBitrate = 32000; // 32 kbps HD Opus
+          params.encodings[0].networkPriority = "high";
+          params.encodings[0].priority = "high";
+          sender.setParameters(params).catch(() => {});
+        }
+      });
+    } catch (e) {
+      console.warn("[CallService] applyLowLatencySenderParams notice:", e);
+    }
+  }
+
+  /**
+   * Acquire local real-time stream (balanced resolution to eliminate lag)
    */
   async acquireLocalStream(callType = "voice", facingMode = "user") {
     const isVideo = callType === "video";
@@ -241,9 +322,9 @@ class CallService {
       },
       video: isVideo
         ? {
-            width: { ideal: 1280, max: 1920 },
-            height: { ideal: 720, max: 1080 },
-            frameRate: { ideal: 30 },
+            width: { ideal: 854, max: 1280 },
+            height: { ideal: 480, max: 720 },
+            frameRate: { ideal: 30, max: 30 },
             facingMode,
           }
         : false,
@@ -257,11 +338,16 @@ class CallService {
       return this.localStream;
     } catch (err) {
       console.warn("[CallService] HD getUserMedia failed, attempting fallback:", err);
-      // Fallback: try basic video if 720p constraints failed
       try {
         this.localStream = await navigator.mediaDevices.getUserMedia({
           audio: true,
-          video: isVideo ? true : false,
+          video: isVideo
+            ? {
+                width: { ideal: 640 },
+                height: { ideal: 360 },
+                frameRate: { ideal: 30 },
+              }
+            : false,
         });
         this.isMuted = false;
         this.isVideoOff = !isVideo;
@@ -275,7 +361,7 @@ class CallService {
   }
 
   /**
-   * Initialize RTCPeerConnection with STUN configuration
+   * Initialize RTCPeerConnection with STUN configuration & Zero Latency Playout Hints
    */
   setupPeerConnection() {
     this.peerConnection = new RTCPeerConnection({
@@ -290,12 +376,31 @@ class CallService {
       });
     }
 
-    // Handle incoming remote media
+    // Apply low latency sender constraints
+    this.applyLowLatencySenderParams();
+
+    // Handle incoming remote media with zero-delay playout hints
     this.peerConnection.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         this.remoteStream = event.streams[0];
-        this.notify();
+      } else {
+        if (!this.remoteStream) {
+          this.remoteStream = new MediaStream();
+        }
+        this.remoteStream.addTrack(event.track);
       }
+
+      // Bypass jitter buffer delay in Chromium / Android WebView for instant real-time sync
+      if (event.receiver) {
+        if ("playoutDelayHint" in event.receiver) {
+          event.receiver.playoutDelayHint = 0;
+        }
+        if ("jitterBufferTarget" in event.receiver) {
+          event.receiver.jitterBufferTarget = 0;
+        }
+      }
+
+      this.notify();
     };
 
     // Forward ICE candidates to signaling server
@@ -312,7 +417,9 @@ class CallService {
     this.peerConnection.oniceconnectionstatechange = () => {
       const state = this.peerConnection.iceConnectionState;
       console.log(`[CallService] ICE Connection State: ${state}`);
-      if (state === "disconnected" || state === "failed") {
+      if (state === "connected" || state === "completed") {
+        this.applyLowLatencySenderParams();
+      } else if (state === "disconnected" || state === "failed") {
         console.warn("[CallService] Connection interrupted, initiating automatic ICE restart...");
         this.peerConnection.restartIce();
       }
@@ -487,13 +594,18 @@ class CallService {
   }
 
   /**
-   * WebRTC Create Offer
+   * WebRTC Create Offer with low-latency SDP and bitrate caps
    */
   async createOffer() {
     if (!this.peerConnection || !this.currentCall) return;
     try {
-      const offer = await this.peerConnection.createOffer();
+      const offer = await this.peerConnection.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: this.currentCall.callType === "video",
+      });
+      offer.sdp = this.tuneSdpForLowLatency(offer.sdp);
       await this.peerConnection.setLocalDescription(offer);
+      this.applyLowLatencySenderParams();
 
       this.socket.emit("call:signal", {
         callId: this.currentCall.callId,
@@ -518,19 +630,27 @@ class CallService {
   }
 
   /**
-   * CONTROLS: Toggle Camera Video On/Off
+   * CONTROLS: Toggle Camera Video On/Off (Keyframe re-trigger)
    */
   toggleVideo() {
     if (!this.localStream) return;
     const videoTrack = this.localStream.getVideoTracks()[0];
     if (videoTrack) {
-      videoTrack.enabled = !videoTrack.enabled;
-      this.isVideoOff = !videoTrack.enabled;
+      const nextState = !videoTrack.enabled;
+      videoTrack.enabled = nextState;
+      this.isVideoOff = !nextState;
+
+      if (nextState) {
+        // Re-apply constraints to force Android hardware camera to generate immediate I-frame
+        videoTrack.applyConstraints({}).catch(() => {});
+        this.applyLowLatencySenderParams();
+      }
+
       if (this.socket && this.currentCall) {
         this.socket.emit("call:track-toggle", {
           callId: this.currentCall.callId,
           trackType: "video",
-          enabled: videoTrack.enabled,
+          enabled: nextState,
         });
       }
       this.notify();
@@ -691,6 +811,7 @@ class CallService {
    */
   cleanup() {
     this.stopRingtone();
+    this.iceCandidatesQueue = [];
 
     if (this.localStream) {
       try {
