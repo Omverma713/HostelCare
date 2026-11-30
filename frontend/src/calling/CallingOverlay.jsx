@@ -53,6 +53,7 @@ export default function CallingOverlay() {
   const isIncoming = currentCall.status === "incoming_ringing";
   const isOutgoing = currentCall.status === "outgoing_ringing";
   const isConnected = currentCall.status === "connected";
+  const isTerminated = ["rejected", "missed", "ended"].includes(currentCall.status);
   const isVideo = currentCall.callType === "video";
 
   // 1. INCOMING CALL PROMPT (WhatsApp-style Floating Card)
@@ -72,10 +73,10 @@ export default function CallingOverlay() {
               <div className={`hc-call-incoming-badge ${isVideo ? "video" : ""}`}>
                 {isVideo ? "📹 Incoming HD Video Call" : "📞 Incoming Voice Call"}
               </div>
-              <h4 className="hc-call-incoming-name">{currentCall.partnerName || "Unknown Caller"}</h4>
+              <h4 className="hc-call-incoming-name">{currentCall.partnerName || "HostelCare User"}</h4>
               <div className="hc-call-incoming-role">
                 {currentCall.partnerRole ? currentCall.partnerRole.toUpperCase() : "HOSTEL CARE USER"}
-                {currentCall.roomInfo ? ` • Room ${currentCall.roomInfo}` : ""}
+                {currentCall.roomInfo ? ` • ${currentCall.roomInfo}` : ""}
               </div>
 
               {currentCall.ticketId && (
@@ -143,6 +144,17 @@ export default function CallingOverlay() {
         </div>
       )}
 
+      {/* Status banner for rejected/missed/ended */}
+      {isTerminated && (
+        <div className="hc-call-status-toast" style={{ background: "rgba(239, 68, 68, 0.92)" }}>
+          {currentCall.status === "rejected"
+            ? `❌ Call Declined: ${currentCall.endReason || "User unavailable"}`
+            : currentCall.status === "missed"
+            ? `⏳ No Answer: ${currentCall.endReason || "Call Missed"}`
+            : `📞 Call Ended (${formattedDuration})`}
+        </div>
+      )}
+
       {/* Media Canvas Area */}
       {isVideo && !isVideoOff && remoteStream ? (
         <div className="hc-call-remote-video-wrap">
@@ -167,8 +179,12 @@ export default function CallingOverlay() {
             <span className="hc-call-wave-bar" />
           </div>
 
-          <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.95rem" }}>
-            {isOutgoing ? "Calling & connecting..." : "End-to-End Encrypted HD Audio"}
+          <div style={{ color: "rgba(255,255,255,0.75)", fontSize: "1rem", fontWeight: 600 }}>
+            {isOutgoing
+              ? `Calling ${currentCall.partnerName}... (Ringing)`
+              : isConnected
+              ? "End-to-End Encrypted HD Audio"
+              : currentCall.status}
           </div>
         </div>
       )}
@@ -194,6 +210,7 @@ export default function CallingOverlay() {
             <span>{isOutgoing ? "Ringing..." : isConnected ? formattedDuration : currentCall.status}</span>
             <span>•</span>
             <span style={{ textTransform: "capitalize" }}>{currentCall.partnerRole || "Member"}</span>
+            {currentCall.roomInfo ? <span>• {currentCall.roomInfo}</span> : null}
           </div>
         </div>
 
@@ -284,7 +301,7 @@ export default function CallingOverlay() {
         {/* Red Hang Up Button */}
         <button
           className="hc-call-action-btn hangup"
-          onClick={() => endCall("user_hung_up")}
+          onClick={() => endCall(isOutgoing ? "user_cancelled" : "user_hung_up")}
           title="End Call"
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">

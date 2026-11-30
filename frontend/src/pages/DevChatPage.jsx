@@ -93,7 +93,12 @@ export default function DevChatPage() {
   const handleVoiceCall = async () => {
     if (!activeTicket) return;
     try {
-      const receiverId = isDeveloper ? activeTicket.student : activeTicket.developer;
+      const rawReceiver = isDeveloper ? activeTicket.student : activeTicket.developer;
+      const receiverId = String(rawReceiver?._id || rawReceiver || '').trim();
+      if (!receiverId) {
+        triggerToast('warning', 'Could not locate recipient ID for this ticket.', 'Call Warning');
+        return;
+      }
       const receiverName = isDeveloper ? activeTicket.studentName : (activeTicket.developerName || 'Support Admin');
       const receiverRole = isDeveloper ? 'student' : 'superadmin';
       await startCall({
@@ -112,7 +117,12 @@ export default function DevChatPage() {
   const handleVideoCall = async () => {
     if (!activeTicket) return;
     try {
-      const receiverId = isDeveloper ? activeTicket.student : activeTicket.developer;
+      const rawReceiver = isDeveloper ? activeTicket.student : activeTicket.developer;
+      const receiverId = String(rawReceiver?._id || rawReceiver || '').trim();
+      if (!receiverId) {
+        triggerToast('warning', 'Could not locate recipient ID for this ticket.', 'Call Warning');
+        return;
+      }
       const receiverName = isDeveloper ? activeTicket.studentName : (activeTicket.developerName || 'Support Admin');
       const receiverRole = isDeveloper ? 'student' : 'superadmin';
       await startCall({

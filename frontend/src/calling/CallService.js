@@ -4,6 +4,7 @@
  */
 
 import { io } from "socket.io-client";
+import { Capacitor } from "@capacitor/core";
 
 // Default Google Public STUN Servers
 const DEFAULT_ICE_SERVERS = [
@@ -13,6 +14,27 @@ const DEFAULT_ICE_SERVERS = [
   { urls: "stun:stun3.l.google.com:19302" },
   { urls: "stun:stun4.l.google.com:19302" },
 ];
+
+function getSocketUrl() {
+  const isNative = typeof window !== "undefined" && (
+    (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+    Capacitor.isNativePlatform()
+  );
+
+  if (isNative) {
+    return "https://api.hostelcare.live";
+  }
+
+  const currentHost = typeof window !== "undefined" ? window.location.hostname : "";
+  const isLocalDev = currentHost === "localhost" || currentHost === "127.0.0.1";
+
+  if (!import.meta.env.PROD && isLocalDev) {
+    return "http://localhost:3000";
+  }
+
+  // Production web or remote server
+  return "https://api.hostelcare.live";
+}
 
 class CallService {
   constructor() {
@@ -29,7 +51,6 @@ class CallService {
 
     // Procedural Web Audio context for ringtones
     this.audioCtx = null;
-    this.ringOscillator = null;
     this.ringInterval = null;
 
     // Callbacks
@@ -42,9 +63,10 @@ class CallService {
   }
 
   notify() {
+    const state = this.getState();
     this.listeners.forEach((cb) => {
       try {
-        cb(this.getState());
+        cb(state);
       } catch (e) {
         console.warn("[CallService] Listener notify error:", e);
       }
@@ -67,22 +89,29 @@ class CallService {
    * Connect to /calling namespace
    */
   connect(token) {
-    if (this.socket && this.socket.connected) return;
+    if (this.socket && this.socket.connected) return this.socket;
 
-    const socketUrl = window.location.origin;
-    this.socket = io(`${socketUrl}/calling`, {
+    const socketBase = getSocketUrl();
+    console.log(`[CallService] Connecting to ${socketBase}/calling...`);
+
+    this.socket = io(`${socketBase}/calling`, {
       auth: { token },
       transports: ["websocket", "polling"],
-      reconnectionAttempts: 5,
+      reconnectionAttempts: 10,
       reconnectionDelay: 1000,
     });
 
     this.socket.on("connect", () => {
-      console.log("[CallService] Connected to calling signaling server");
+      console.log("[CallService] Connected to calling signaling server successfully");
+    });
+
+    this.socket.on("connect_error", (err) => {
+      console.warn("[CallService] Connection error:", err.message);
     });
 
     // 1. Incoming Call Alert
     this.socket.on("call:incoming", (data) => {
+      console.log("[CallService] Incoming call received:", data);
       this.currentCall = {
         callId: data.callId,
         role: "receiver",
@@ -101,8 +130,10 @@ class CallService {
 
     // 2. Caller: Receiver Accepted
     this.socket.on("call:accepted", async (data) => {
-      if (this.currentCall && this.currentCall.callId === data.callId) {
+      console.log("[CallService] Call accepted by peer:", data);
+      if (this.currentCall && (this.currentCall.callId === data.callId || this.currentCall.callId.startsWith("temp_"))) {
         this.stopRingtone();
+        this.currentCall.callId = data.callId;
         this.currentCall.status = "connected";
         this.currentCall.connectedAt = new Date();
         this.notify();
@@ -114,22 +145,25 @@ class CallService {
 
     // 3. Caller: Receiver Rejected
     this.socket.on("call:rejected", (data) => {
-      if (this.currentCall && this.currentCall.callId === data.callId) {
+      console.log("[CallService] Call rejected by peer:", data);
+      if (this.currentCall && (this.currentCall.callId === data.callId || this.currentCall.callId.startsWith("temp_"))) {
         this.stopRingtone();
         this.currentCall.status = "rejected";
-        this.currentCall.endReason = data.reason;
+        this.currentCall.endReason = data.reason || "Declined";
         this.notify();
-        setTimeout(() => this.cleanup(), 2000);
+        setTimeout(() => this.cleanup(), 2500);
       }
     });
 
     // 4. Missed Call
     this.socket.on("call:missed", (data) => {
-      if (this.currentCall && this.currentCall.callId === data.callId) {
+      console.log("[CallService] Call missed/timed out:", data);
+      if (this.currentCall && (this.currentCall.callId === data.callId || this.currentCall.callId.startsWith("temp_"))) {
         this.stopRingtone();
         this.currentCall.status = "missed";
+        this.currentCall.endReason = "No answer from recipient.";
         this.notify();
-        setTimeout(() => this.cleanup(), 2000);
+        setTimeout(() => this.cleanup(), 2500);
       }
     });
 
@@ -167,19 +201,22 @@ class CallService {
 
     // 7. Call Ended
     this.socket.on("call:ended", (data) => {
-      if (this.currentCall && this.currentCall.callId === data.callId) {
+      console.log("[CallService] Call ended by peer:", data);
+      if (this.currentCall && (this.currentCall.callId === data.callId || this.currentCall.callId.startsWith("temp_"))) {
         this.stopRingtone();
         this.currentCall.status = "ended";
         this.currentCall.durationSeconds = data.durationSeconds;
-        this.currentCall.endReason = data.endReason;
+        this.currentCall.endReason = data.endReason || "Call ended";
         this.notify();
         setTimeout(() => this.cleanup(), 1500);
       }
     });
+
+    return this.socket;
   }
 
   /**
-   * Acquire local HD media stream (Opus 48kHz audio + 720p HD video)
+   * Acquire local HD media stream (Opus 48kHz audio + HD video)
    */
   async acquireLocalStream(callType = "voice", facingMode = "user") {
     const isVideo = callType === "video";
@@ -193,8 +230,8 @@ class CallService {
       },
       video: isVideo
         ? {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
             frameRate: { ideal: 30 },
             facingMode,
           }
@@ -208,8 +245,21 @@ class CallService {
       this.facingMode = facingMode;
       return this.localStream;
     } catch (err) {
-      console.error("[CallService] getUserMedia error:", err);
-      throw new Error("Unable to access camera or microphone. Please check permissions.");
+      console.warn("[CallService] HD getUserMedia failed, attempting fallback:", err);
+      // Fallback: try basic video if 720p constraints failed
+      try {
+        this.localStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: isVideo ? true : false,
+        });
+        this.isMuted = false;
+        this.isVideoOff = !isVideo;
+        this.facingMode = facingMode;
+        return this.localStream;
+      } catch (fallbackErr) {
+        console.error("[CallService] getUserMedia fallback error:", fallbackErr);
+        throw new Error("Unable to access camera or microphone. Please check permissions.");
+      }
     }
   }
 
@@ -262,46 +312,106 @@ class CallService {
    * INITIATE AN OUTGOING CALL
    */
   async startCall({ receiverId, receiverName, receiverRole, callType = "voice", ticketId, roomInfo }) {
-    if (!this.socket) throw new Error("Calling service not connected.");
+    const token = localStorage.getItem("token");
+    if (!this.socket || !this.socket.connected) {
+      if (token) {
+        this.connect(token);
+      }
+    }
 
-    await this.acquireLocalStream(callType);
-    this.setupPeerConnection();
+    // 1. Immediately display the Outgoing Calling screen & play ringback
+    this.currentCall = {
+      callId: `temp_${Date.now()}`,
+      role: "caller",
+      partnerId: receiverId,
+      partnerName: receiverName || "HostelCare User",
+      partnerRole: receiverRole || "staff",
+      callType,
+      ticketId,
+      roomInfo,
+      status: "outgoing_ringing",
+    };
+    this.startOutgoingRingTone();
+    this.notify();
 
+    // 2. Acquire camera/mic and setup peer connection
+    try {
+      await this.acquireLocalStream(callType);
+      this.setupPeerConnection();
+      this.notify();
+    } catch (err) {
+      this.stopRingtone();
+      if (this.currentCall) {
+        this.currentCall.status = "ended";
+        this.currentCall.endReason = err.message || "Failed to access camera/mic";
+        this.notify();
+        setTimeout(() => this.cleanup(), 2500);
+      }
+      throw err;
+    }
+
+    // 3. Emit signaling to backend
     return new Promise((resolve, reject) => {
-      this.socket.emit(
-        "call:initiate",
-        {
-          receiverId,
-          receiverName,
-          receiverRole,
-          callType,
-          ticketId,
-          roomInfo,
-        },
-        (response) => {
-          if (!response || !response.success) {
-            this.cleanup();
-            reject(new Error(response?.message || "Failed to initiate call"));
-            return;
+      const emitInitiate = () => {
+        if (!this.socket || !this.socket.connected) {
+          this.stopRingtone();
+          if (this.currentCall) {
+            this.currentCall.status = "rejected";
+            this.currentCall.endReason = "Signaling server disconnected. Please try again.";
+            this.notify();
+            setTimeout(() => this.cleanup(), 2500);
           }
+          reject(new Error("Signaling server disconnected"));
+          return;
+        }
 
-          this.currentCall = {
-            callId: response.callId,
-            role: "caller",
-            partnerId: receiverId,
-            partnerName: receiverName,
-            partnerRole: receiverRole,
+        this.socket.emit(
+          "call:initiate",
+          {
+            receiverId: String(receiverId?._id || receiverId).trim(),
+            receiverName,
+            receiverRole,
             callType,
             ticketId,
             roomInfo,
-            status: "outgoing_ringing",
-          };
+          },
+          (response) => {
+            if (!response || !response.success) {
+              this.stopRingtone();
+              if (this.currentCall) {
+                this.currentCall.status = "rejected";
+                this.currentCall.endReason = response?.message || "User is unavailable";
+                this.notify();
+                setTimeout(() => this.cleanup(), 2500);
+              }
+              reject(new Error(response?.message || "Failed to initiate call"));
+              return;
+            }
 
-          this.startOutgoingRingTone();
-          this.notify();
-          resolve(this.currentCall);
+            if (this.currentCall) {
+              this.currentCall.callId = response.callId;
+              if (response.iceServers) this.iceServers = response.iceServers;
+              this.notify();
+            }
+            resolve(this.currentCall);
+          }
+        );
+      };
+
+      if (this.socket && this.socket.connected) {
+        emitInitiate();
+      } else {
+        const timeout = setTimeout(() => {
+          emitInitiate();
+        }, 1200);
+
+        if (this.socket) {
+          this.socket.once("connect", () => {
+            clearTimeout(timeout);
+            emitInitiate();
+          });
         }
-      );
+      }
     });
   }
 
@@ -312,23 +422,29 @@ class CallService {
     if (!this.currentCall || !this.socket) return;
     this.stopRingtone();
 
-    await this.acquireLocalStream(this.currentCall.callType);
-    this.setupPeerConnection();
+    try {
+      await this.acquireLocalStream(this.currentCall.callType);
+      this.setupPeerConnection();
 
-    return new Promise((resolve, reject) => {
-      this.socket.emit("call:accept", { callId: this.currentCall.callId }, (response) => {
-        if (!response || !response.success) {
-          this.cleanup();
-          reject(new Error(response?.message || "Failed to accept call"));
-          return;
-        }
+      return new Promise((resolve, reject) => {
+        this.socket.emit("call:accept", { callId: this.currentCall.callId }, (response) => {
+          if (!response || !response.success) {
+            this.cleanup();
+            reject(new Error(response?.message || "Failed to accept call"));
+            return;
+          }
 
-        this.currentCall.status = "connected";
-        this.currentCall.connectedAt = new Date();
-        this.notify();
-        resolve(this.currentCall);
+          this.currentCall.status = "connected";
+          this.currentCall.connectedAt = new Date();
+          this.notify();
+          resolve(this.currentCall);
+        });
       });
-    });
+    } catch (err) {
+      console.error("[CallService] Error accepting call:", err);
+      this.rejectCall("camera_mic_error");
+      throw err;
+    }
   }
 
   /**
@@ -348,7 +464,7 @@ class CallService {
   /**
    * END ACTIVE CALL
    */
-  endCall(endReason = "normal") {
+  endCall(endReason = "user_hung_up") {
     this.stopRingtone();
     if (this.currentCall && this.socket) {
       this.socket.emit("call:end", {
@@ -453,71 +569,96 @@ class CallService {
     }
   }
 
-  /**
-   * PROCEDURAL AUDIO: Incoming Ringtone (Synthesizes sound via Web Audio API)
-   */
-  startRingtone() {
+  async ensureAudioContext() {
     try {
       if (!this.audioCtx) {
-        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          this.audioCtx = new AudioContextClass();
+        }
       }
-      this.stopRingtone();
-
-      const playChime = () => {
-        if (!this.audioCtx) return;
-        const osc = this.audioCtx.createOscillator();
-        const gain = this.audioCtx.createGain();
-
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(523.25, this.audioCtx.currentTime); // C5
-        osc.frequency.setValueAtTime(659.25, this.audioCtx.currentTime + 0.15); // E5
-
-        gain.gain.setValueAtTime(0.2, this.audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.6);
-
-        osc.connect(gain);
-        gain.connect(this.audioCtx.destination);
-
-        osc.start();
-        osc.stop(this.audioCtx.currentTime + 0.6);
-      };
-
-      playChime();
-      this.ringInterval = setInterval(playChime, 2500);
-    } catch (_) {}
+      if (this.audioCtx && this.audioCtx.state === "suspended") {
+        await this.audioCtx.resume();
+      }
+    } catch (e) {
+      console.warn("[CallService] AudioContext resume notice:", e);
+    }
   }
 
   /**
-   * PROCEDURAL AUDIO: Outgoing Ringing Beep
+   * PROCEDURAL AUDIO: Outgoing Telephone Ringback Tone (Dual Tone 440Hz + 480Hz)
    */
-  startOutgoingRingTone() {
-    try {
-      if (!this.audioCtx) {
-        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      this.stopRingtone();
+  async startOutgoingRingTone() {
+    await this.ensureAudioContext();
+    this.stopRingtone();
 
-      const playRingback = () => {
-        if (!this.audioCtx) return;
-        const osc = this.audioCtx.createOscillator();
+    const playDualRing = () => {
+      if (!this.audioCtx || this.audioCtx.state === "closed") return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc1 = this.audioCtx.createOscillator();
+        const osc2 = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
 
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(440, this.audioCtx.currentTime);
+        osc1.type = "sine";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(440, now);
+        osc2.frequency.setValueAtTime(480, now);
 
-        gain.gain.setValueAtTime(0.08, this.audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 1.2);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.05);
+        gain.gain.setValueAtTime(0.12, now + 1.2);
+        gain.gain.linearRampToValueAtTime(0.001, now + 1.4);
 
-        osc.connect(gain);
+        osc1.connect(gain);
+        osc2.connect(gain);
         gain.connect(this.audioCtx.destination);
 
-        osc.start();
-        osc.stop(this.audioCtx.currentTime + 1.2);
-      };
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.4);
+        osc2.stop(now + 1.4);
+      } catch (_) {}
+    };
 
-      playRingback();
-      this.ringInterval = setInterval(playRingback, 3000);
-    } catch (_) {}
+    playDualRing();
+    this.ringInterval = setInterval(playDualRing, 3000);
+  }
+
+  /**
+   * PROCEDURAL AUDIO: Incoming Smartphone Ring Chime (Arpeggiated Modern Chime)
+   */
+  async startRingtone() {
+    await this.ensureAudioContext();
+    this.stopRingtone();
+
+    const playChime = () => {
+      if (!this.audioCtx || this.audioCtx.state === "closed") return;
+      try {
+        const notes = [659.25, 830.61, 987.77, 1318.51]; // E5, G#5, B5, E6
+        notes.forEach((freq, idx) => {
+          const osc = this.audioCtx.createOscillator();
+          const gain = this.audioCtx.createGain();
+          const t = this.audioCtx.currentTime + idx * 0.14;
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.16, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+
+          osc.connect(gain);
+          gain.connect(this.audioCtx.destination);
+
+          osc.start(t);
+          osc.stop(t + 0.45);
+        });
+      } catch (_) {}
+    };
+
+    playChime();
+    this.ringInterval = setInterval(playChime, 2200);
   }
 
   stopRingtone() {
@@ -534,12 +675,16 @@ class CallService {
     this.stopRingtone();
 
     if (this.localStream) {
-      this.localStream.getTracks().forEach((track) => track.stop());
+      try {
+        this.localStream.getTracks().forEach((track) => track.stop());
+      } catch (_) {}
       this.localStream = null;
     }
 
     if (this.peerConnection) {
-      this.peerConnection.close();
+      try {
+        this.peerConnection.close();
+      } catch (_) {}
       this.peerConnection = null;
     }
 

@@ -76,17 +76,10 @@ function initCallingSocket(ioInstance) {
     socket.on("call:initiate", async (data, ack) => {
       try {
         const { receiverId, receiverName, receiverRole, callType = "voice", ticketId, roomInfo } = data;
+        const cleanReceiverId = String(receiverId?._id || receiverId || "").trim();
 
-        if (!receiverId) {
+        if (!cleanReceiverId) {
           if (typeof ack === "function") ack({ success: false, message: "Receiver ID is required" });
-          return;
-        }
-
-        // Role-Based Guard: Students can only call Caretaker, Warden, Superintendent or Support Admin
-        if (user.role === "student" && receiverRole === "student" && String(receiverId) !== userIdStr) {
-          if (typeof ack === "function") {
-            ack({ success: false, message: "Direct student-to-student calling is restricted for privacy." });
-          }
           return;
         }
 
@@ -94,7 +87,7 @@ function initCallingSocket(ioInstance) {
         let isReceiverBusy = false;
         for (const [, state] of activeCalls) {
           if (
-            (String(state.callerId) === String(receiverId) || String(state.receiverId) === String(receiverId)) &&
+            (String(state.callerId) === cleanReceiverId || String(state.receiverId) === cleanReceiverId) &&
             (state.status === "connected" || state.status === "ringing")
           ) {
             isReceiverBusy = true;
@@ -114,13 +107,13 @@ function initCallingSocket(ioInstance) {
           callerId: userIdStr,
           callerName: user.name,
           callerRole: user.role,
-          receiverId: String(receiverId),
+          receiverId: cleanReceiverId,
           receiverName: receiverName || "Recipient",
           receiverRole: receiverRole || "staff",
           callType, // "voice" | "video"
           status: "ringing",
           ticketId: ticketId || null,
-          roomInfo: roomInfo || user.roomNumber ? `Rm ${user.roomNumber}` : "",
+          roomInfo: roomInfo || (user.roomNumber ? `Rm ${user.roomNumber}` : ""),
           startedAt: new Date(),
           connectedAt: null,
           callerSocketId: socket.id,
@@ -135,7 +128,7 @@ function initCallingSocket(ioInstance) {
           callerId: user._id || user.id,
           callerName: user.name,
           callerRole: user.role,
-          receiverId,
+          receiverId: cleanReceiverId,
           receiverName: receiverName || "Recipient",
           receiverRole: receiverRole || "staff",
           callType,
@@ -145,8 +138,8 @@ function initCallingSocket(ioInstance) {
           startedAt: callState.startedAt,
         }).catch((e) => console.warn("[CallingSocket] Ledger create notice:", e.message));
 
-        // Alert receiver in their personal room
-        callNamespace.to(`user_${receiverId}`).emit("call:incoming", {
+        const targetRoom = `user_${cleanReceiverId}`;
+        const incomingPayload = {
           callId,
           callerId: userIdStr,
           callerName: user.name,
@@ -155,7 +148,15 @@ function initCallingSocket(ioInstance) {
           ticketId,
           roomInfo: callState.roomInfo,
           iceServers: callingConfig.iceServers,
-        });
+        };
+
+        // Alert receiver in their personal room
+        if (cleanReceiverId === userIdStr) {
+          // If testing with same account on multiple tabs/devices, broadcast to others
+          socket.to(targetRoom).emit("call:incoming", incomingPayload);
+        } else {
+          callNamespace.to(targetRoom).emit("call:incoming", incomingPayload);
+        }
 
         // Setup ring timeout
         setTimeout(() => {
