@@ -47,6 +47,7 @@ class CallService {
     this.facingMode = "user"; // "user" | "environment"
     this.isMuted = false;
     this.isVideoOff = false;
+    this.remoteVideoOff = false;
     this.isSpeakerOn = true;
 
     // Procedural Web Audio context for ringtones
@@ -80,6 +81,7 @@ class CallService {
       remoteStream: this.remoteStream,
       isMuted: this.isMuted,
       isVideoOff: this.isVideoOff,
+      remoteVideoOff: this.remoteVideoOff,
       isSpeakerOn: this.isSpeakerOn,
       facingMode: this.facingMode,
     };
@@ -209,6 +211,15 @@ class CallService {
         this.currentCall.endReason = data.endReason || "Call ended";
         this.notify();
         setTimeout(() => this.cleanup(), 1500);
+      }
+    });
+
+    // 8. Peer Track Toggle (e.g. Remote camera on/off)
+    this.socket.on("call:track-toggle", (data) => {
+      console.log("[CallService] Peer track toggle:", data);
+      if (data.trackType === "video") {
+        this.remoteVideoOff = !data.enabled;
+        this.notify();
       }
     });
 
@@ -515,6 +526,13 @@ class CallService {
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       this.isVideoOff = !videoTrack.enabled;
+      if (this.socket && this.currentCall) {
+        this.socket.emit("call:track-toggle", {
+          callId: this.currentCall.callId,
+          trackType: "video",
+          enabled: videoTrack.enabled,
+        });
+      }
       this.notify();
     }
   }
@@ -692,6 +710,7 @@ class CallService {
     this.currentCall = null;
     this.isMuted = false;
     this.isVideoOff = false;
+    this.remoteVideoOff = false;
     this.notify();
   }
 }

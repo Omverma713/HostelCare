@@ -246,7 +246,8 @@
 .hc-call-remote-video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #050404;
 }
 
 /* Local Video PiP */
@@ -275,6 +276,20 @@
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1); /* Mirror selfie camera */
+}
+
+.hc-call-pip-off {
+  width: 100%;
+  height: 100%;
+  background: #181412;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 /* Audio-only or Camera Off Mode */

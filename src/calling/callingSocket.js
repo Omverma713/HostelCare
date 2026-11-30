@@ -278,6 +278,14 @@ function initCallingSocket(ioInstance) {
     });
 
     /**
+     * RELAY TRACK TOGGLE (Camera on/off, mic mute state)
+     */
+    socket.on("call:track-toggle", (data) => {
+      const { callId, trackType, enabled } = data;
+      socket.to(callId).emit("call:track-toggle", { callId, trackType, enabled });
+    });
+
+    /**
      * 6. END CALL (By Caller or Receiver)
      */
     socket.on("call:end", async (data) => {
