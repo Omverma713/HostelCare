@@ -70,6 +70,8 @@ class CallService {
     this.isSpeakerOn = true;
     this.iceCandidatesQueue = [];
     this.isInPiP = false;
+    this.isMiniPip = false;
+    this.isSwitchingCamera = false;
     this.resumeNonce = 0;
     this.nativeBridgeReady = false;
     this.lifecycleReady = false;
@@ -110,6 +112,7 @@ class CallService {
       isSpeakerOn: this.isSpeakerOn,
       facingMode: this.facingMode,
       isInPiP: this.isInPiP,
+      isMiniPip: this.isMiniPip,
       resumeNonce: this.resumeNonce,
     };
   }
@@ -304,8 +307,24 @@ class CallService {
     const bridge = getCallBridge();
     if (bridge) {
       try {
-        await bridge.enterPipMode();
-      } catch (_) {}
+        const res = await bridge.enterPipMode();
+        if (res && res.entered) {
+          return true;
+        }
+      } catch (e) {
+        console.warn("[CallService] Native enterPipMode notice:", e);
+      }
+    }
+    // Fallback (web browser or older APK before native PiP): toggle in-app floating mini-PiP view
+    this.isMiniPip = !this.isMiniPip;
+    this.notify();
+    return false;
+  }
+
+  exitMiniPip() {
+    if (this.isMiniPip) {
+      this.isMiniPip = false;
+      this.notify();
     }
   }
 
@@ -711,6 +730,10 @@ class CallService {
     try {
       await this.acquireLocalStream(callType);
       this.setupPeerConnection();
+      const bridge = getCallBridge();
+      if (bridge) {
+        bridge.setCallVideoState({ inCall: true, isVideoCall: callType === "video" }).catch(() => {});
+      }
       this.notify();
     } catch (err) {
       this.stopRingtone();
@@ -924,34 +947,106 @@ class CallService {
   }
 
   /**
-   * CONTROLS: Switch Front / Back Camera
+   * CONTROLS: Switch Front / Back Camera (Safe Android Camera2 HAL release-first flow)
    */
   async switchCamera() {
-    if (!this.localStream || this.currentCall?.callType !== "video") return;
-    const nextMode = this.facingMode === "user" ? "environment" : "user";
+    if (!this.localStream || this.currentCall?.callType !== "video" || this.isSwitchingCamera) return;
+    this.isSwitchingCamera = true;
+    const prevMode = this.facingMode || "user";
+    const nextMode = prevMode === "user" ? "environment" : "user";
 
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: nextMode },
-      });
-      const newVideoTrack = newStream.getVideoTracks()[0];
+      // Step 1: Stop & release old camera track BEFORE opening the opposite lens.
+      // Android Camera2 HAL cannot open front camera while back camera hardware session is still locked.
+      const preservedAudioTracks = this.localStream.getAudioTracks();
+      const oldVideoTrack = this.localStream.getVideoTracks()[0];
+      if (oldVideoTrack) {
+        try {
+          oldVideoTrack.stop();
+        } catch (_) {}
+      }
 
-      if (this.peerConnection) {
-        const sender = this.peerConnection.getSenders().find((s) => s.track && s.track.kind === "video");
-        if (sender) {
-          sender.replaceTrack(newVideoTrack);
+      // Brief delay so Android Camera2 driver cleanly frees hardware handle
+      await new Promise((resolve) => setTimeout(resolve, 90));
+
+      // Step 2: Acquire new lens stream with exact facingMode first, then relaxed fallback
+      let newStream = null;
+      try {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { exact: nextMode },
+            width: { ideal: 854, max: 1280 },
+            height: { ideal: 480, max: 720 },
+            frameRate: { ideal: 30, max: 30 },
+          },
+          audio: false,
+        });
+      } catch (exactErr) {
+        console.warn("[CallService] Exact facingMode fallback notice:", exactErr.name);
+        try {
+          newStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: nextMode,
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 30 },
+            },
+            audio: false,
+          });
+        } catch (looseErr) {
+          // If target lens failed, re-open previous lens so screen NEVER stays black
+          console.error("[CallService] Target camera failed, restoring previous camera:", looseErr);
+          newStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: prevMode },
+            audio: false,
+          });
+          const restoredTrack = newStream.getVideoTracks()[0];
+          this.localStream = new MediaStream([...preservedAudioTracks, restoredTrack]);
+          if (this.peerConnection) {
+            const sender = this.peerConnection.getSenders().find((s) => s.track?.kind === "video" || s.track === null);
+            if (sender) await sender.replaceTrack(restoredTrack).catch(() => {});
+          }
+          this.resumeNonce += 1;
+          this.notify();
+          return;
         }
       }
 
-      const oldVideoTrack = this.localStream.getVideoTracks()[0];
-      if (oldVideoTrack) oldVideoTrack.stop();
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
 
-      this.localStream.removeTrack(oldVideoTrack);
-      this.localStream.addTrack(newVideoTrack);
+      newVideoTrack.enabled = true;
+      this.isVideoOff = false;
+
+      // Step 3: Replace WebRTC sender track cleanly and enforce bitrate caps
+      if (this.peerConnection) {
+        const sender = this.peerConnection.getSenders().find(
+          (s) => (s.track && s.track.kind === "video") || s.track === null
+        );
+        if (sender) {
+          await sender.replaceTrack(newVideoTrack);
+          this.applyLowLatencySenderParams();
+        }
+      }
+
+      // Step 4: Construct a FRESH MediaStream object reference so React <video>.srcObject rebinds reliably
+      this.localStream = new MediaStream([...preservedAudioTracks, newVideoTrack]);
       this.facingMode = nextMode;
+      this.resumeNonce += 1;
+
+      if (this.socket && this.currentCall) {
+        this.socket.emit("call:track-toggle", {
+          callId: this.currentCall.callId,
+          trackType: "video",
+          enabled: true,
+        });
+      }
+
       this.notify();
     } catch (err) {
       console.warn("[CallService] switchCamera error:", err);
+    } finally {
+      this.isSwitchingCamera = false;
     }
   }
 
@@ -1109,6 +1204,8 @@ class CallService {
     this.isVideoOff = false;
     this.remoteVideoOff = false;
     this.isInPiP = false;
+    this.isMiniPip = false;
+    this.isSwitchingCamera = false;
     this.notify();
   }
 }

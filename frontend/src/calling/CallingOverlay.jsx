@@ -12,7 +12,9 @@ export default function CallingOverlay() {
     isMuted,
     isVideoOff,
     remoteVideoOff,
+    facingMode,
     isInPiP,
+    isMiniPip,
     resumeNonce,
     formattedDuration,
     acceptCall,
@@ -23,6 +25,7 @@ export default function CallingOverlay() {
     switchCamera,
     captureSnapshot,
     enterPipMode,
+    exitMiniPip,
   } = useCall();
 
   const localVideoRef = useRef(null);
@@ -38,7 +41,7 @@ export default function CallingOverlay() {
     return () => clearInterval(timer);
   }, []);
 
-  // Bind local stream to local video element (auto-resumes after app switch / PiP)
+  // Bind local stream to local video element (auto-resumes after camera switch / app switch / PiP)
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       if (localVideoRef.current.srcObject !== localStream) {
@@ -46,7 +49,7 @@ export default function CallingOverlay() {
       }
       localVideoRef.current.play?.().catch(() => {});
     }
-  }, [localStream, isVideoOff, currentCall?.status, resumeNonce, isInPiP]);
+  }, [localStream, isVideoOff, facingMode, currentCall?.status, resumeNonce, isInPiP, isMiniPip]);
 
   // Bind remote stream to remote video element (auto-resumes after app switch / PiP)
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function CallingOverlay() {
       }
       remoteVideoRef.current.play?.().catch(() => {});
     }
-  }, [remoteStream, remoteVideoOff, currentCall?.status, resumeNonce, isInPiP]);
+  }, [remoteStream, remoteVideoOff, currentCall?.status, resumeNonce, isInPiP, isMiniPip]);
 
   if (!currentCall) return null;
 
@@ -137,7 +140,37 @@ export default function CallingOverlay() {
   const watermarkText = `${user?.registrationNumber || user?.role || "HC"} • ${currentTime} • SECURE`;
 
   return (
-    <div className={`hc-call-fullscreen ${isInPiP ? "is-pip" : ""}`}>
+    <div
+      className={`hc-call-fullscreen ${isInPiP ? "is-pip" : ""} ${isMiniPip && !isInPiP ? "is-mini-pip" : ""}`}
+      onClick={isMiniPip && !isInPiP ? exitMiniPip : undefined}
+    >
+      {isMiniPip && !isInPiP && (
+        <div className="hc-call-minipip-bar">
+          <span>{formattedDuration}</span>
+          <button
+            type="button"
+            className="hc-call-minipip-expand"
+            onClick={(e) => {
+              e.stopPropagation();
+              exitMiniPip();
+            }}
+            title="Expand Call"
+          >
+            ⤢
+          </button>
+          <button
+            type="button"
+            className="hc-call-minipip-hangup"
+            onClick={(e) => {
+              e.stopPropagation();
+              endCall("user_hung_up");
+            }}
+            title="End Call"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* Anti-Leak Live Security Watermark Overlay */}
       <div className="hc-call-watermark-overlay">
         {[...Array(9)].map((_, i) => (
@@ -222,6 +255,7 @@ export default function CallingOverlay() {
             style={{
               opacity: !isVideoOff ? 1 : 0,
               visibility: !isVideoOff ? "visible" : "hidden",
+              transform: facingMode === "user" ? "scaleX(-1)" : "none",
             }}
           />
           {isVideoOff && (

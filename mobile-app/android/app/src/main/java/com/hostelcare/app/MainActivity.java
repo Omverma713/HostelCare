@@ -158,7 +158,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
-        keepWebViewTimersAlive();
+        keepWebViewActiveForCall();
         JSObject payload = new JSObject();
         payload.put("action", "pipChanged");
         payload.put("active", isInPictureInPictureMode);
@@ -168,21 +168,23 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        if (isInActiveCall) {
-            keepWebViewTimersAlive();
+        if (isInActiveCall || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            keepWebViewActiveForCall();
         }
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        keepWebViewTimersAlive();
+        keepWebViewActiveForCall();
     }
 
-    private void keepWebViewTimersAlive() {
+    private void keepWebViewActiveForCall() {
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
-                getBridge().getWebView().resumeTimers();
+                WebView webView = getBridge().getWebView();
+                webView.onResume();
+                webView.resumeTimers();
             }
         } catch (Exception ignored) {}
     }

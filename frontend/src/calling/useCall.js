@@ -90,7 +90,11 @@ export function useCall() {
   }, []);
 
   const enterPipMode = useCallback(async () => {
-    await callService.enterPipMode();
+    return await callService.enterPipMode();
+  }, []);
+
+  const exitMiniPip = useCallback(() => {
+    callService.exitMiniPip();
   }, []);
 
   const formatDuration = (seconds) => {
@@ -112,5 +116,6 @@ export function useCall() {
     switchCamera,
     captureSnapshot,
     enterPipMode,
+    exitMiniPip,
   };
 }
