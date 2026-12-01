@@ -128,10 +128,14 @@ public class CallForegroundService extends Service {
             }
             Log.i(TAG, "Ongoing call foreground service active (video=" + isVideo + ")");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to startForeground with typed FGS, posting standard foreground: " + e.getMessage());
+            Log.e(TAG, "Failed to startForeground safely, falling back to non-FGS notification: " + e.getMessage());
             try {
-                startForeground(CallRingtoneController.ONGOING_NOTIF_ID, builder.build());
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.notify(CallRingtoneController.ONGOING_NOTIF_ID, builder.build());
+                }
             } catch (Exception ignored) {}
+            stopSelf();
         }
 
         return START_STICKY;

@@ -164,7 +164,12 @@ class CallService {
           } else if (event.action === "hangup") {
             this.endCall("notification_hangup");
           } else if (event.action === "cancel") {
-            if (this.currentCall && (!event.callId || this.currentCall.callId === event.callId)) {
+            if (
+              this.currentCall &&
+              event.reason !== "answered" &&
+              this.currentCall.status !== "connected" &&
+              (!event.callId || this.currentCall.callId === event.callId)
+            ) {
               this.stopRingtone();
               this.cleanup();
             }
@@ -815,7 +820,8 @@ class CallService {
    * ACCEPT AN INCOMING CALL
    */
   async acceptCall() {
-    if (!this.currentCall) return;
+    if (!this.currentCall || this.isAcceptingCall) return;
+    this.isAcceptingCall = true;
     this.stopRingtone();
 
     const bridge = getCallBridge();
@@ -829,10 +835,20 @@ class CallService {
         throw new Error("Could not establish connection with calling server");
       }
 
-      await this.acquireLocalStream(this.currentCall.callType);
+      try {
+        await this.acquireLocalStream(this.currentCall.callType);
+      } catch (mediaErr) {
+        // Fallback to voice-only stream if camera access fails/busy on receiver
+        if (this.currentCall.callType === "video") {
+          console.warn("[CallService] Receiver video acquire failed, falling back to audio:", mediaErr);
+          await this.acquireLocalStream("voice");
+        } else {
+          throw mediaErr;
+        }
+      }
       this.setupPeerConnection();
 
-      return new Promise((resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         this.socket.emit("call:accept", { callId: this.currentCall.callId }, (response) => {
           if (!response || !response.success) {
             this.cleanup();
@@ -851,6 +867,8 @@ class CallService {
       console.error("[CallService] Error accepting call:", err);
       this.rejectCall("camera_mic_error");
       throw err;
+    } finally {
+      this.isAcceptingCall = false;
     }
   }
 
@@ -1206,6 +1224,7 @@ class CallService {
     this.isInPiP = false;
     this.isMiniPip = false;
     this.isSwitchingCamera = false;
+    this.isAcceptingCall = false;
     this.notify();
   }
 }

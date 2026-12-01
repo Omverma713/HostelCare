@@ -261,11 +261,15 @@ public class HostelCareMessagingService extends FirebaseMessagingService {
         CallRingtoneController.cancelIncomingNotification(this, callId);
         IncomingCallActivity.finishIfMatching(callId);
 
-        JSObject payload = new JSObject();
-        payload.put("action", "cancel");
-        payload.put("callId", callId);
-        payload.put("reason", reason);
-        CallBridgePlugin.dispatchNativeEvent("nativeCallAction", payload);
+        // CRITICAL: Never dispatch cancel into the active WebView when reason == "answered",
+        // otherwise the device that just picked up the call would cancel its own live session!
+        if (!"answered".equals(reason)) {
+            JSObject payload = new JSObject();
+            payload.put("action", "cancel");
+            payload.put("callId", callId);
+            payload.put("reason", reason);
+            CallBridgePlugin.dispatchNativeEvent("nativeCallAction", payload);
+        }
 
         // Post Missed Call summary if caller disconnected or timed out without answering
         if ("timeout".equals(reason) || "caller_cancelled".equals(reason)) {
