@@ -37,7 +37,7 @@
     "CapacitorUpdater": {
       "autoUpdate": false,
       "statsUrl": "",
-      "resetWhenUpdate": false
+      "resetWhenUpdate": true
     }
   }
 }

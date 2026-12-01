@@ -105,15 +105,38 @@ class AppUpdateService {
 
   async getInstalledVersion() {
     if (Capacitor.isNativePlatform()) {
+      let nativeVersion = '1.2.2.110';
+      let nativeBuild = '46';
+      try {
+        const info = await App.getInfo();
+        if (info?.version) nativeVersion = info.version;
+        if (info?.build) nativeBuild = String(info.build);
+      } catch (err) {
+        console.warn('[AppUpdateService] Could not retrieve native App.getInfo():', err);
+      }
+
       // 1. Check if an Over-The-Air (OTA) live bundle is currently active
       if (Capacitor.isPluginAvailable('CapacitorUpdater')) {
         try {
           const current = await CapacitorUpdater.current();
           const bundleVer = current?.bundle?.version;
           if (bundleVer && bundleVer !== 'builtin' && bundleVer !== 'default') {
+            // Guard: if a newer native APK was installed over an older OTA bundle, purge stale OTA cleanly
+            if (compareVersions(nativeVersion, bundleVer) > 0) {
+              console.warn(`[AppUpdateService] Native APK (${nativeVersion}) is newer than stale OTA (${bundleVer}). Resetting OTA to builtin...`);
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.removeItem('hostelcare_active_ota_version');
+                  localStorage.removeItem('hostelcare_active_ota_checksum');
+                  localStorage.removeItem('hostelcare_last_reloaded_checksum');
+                }
+                await CapacitorUpdater.reset();
+              } catch (_) {}
+              return { version: nativeVersion, build: nativeBuild };
+            }
             return {
               version: bundleVer,
-              build: '30',
+              build: nativeBuild,
             };
           }
         } catch (e) {
@@ -121,26 +144,17 @@ class AppUpdateService {
         }
       }
 
-      // Check stored active OTA bundle version in localStorage
+      // Check stored active OTA bundle version in localStorage (only if >= native APK)
       if (typeof localStorage !== 'undefined') {
         const activeVer = localStorage.getItem('hostelcare_active_ota_version');
-        if (activeVer) {
-          return { version: activeVer, build: '30' };
+        if (activeVer && compareVersions(activeVer, nativeVersion) >= 0) {
+          return { version: activeVer, build: nativeBuild };
         }
       }
 
-      // 2. Fall back to native App.getInfo()
-      try {
-        const info = await App.getInfo();
-        return {
-          version: info.version || '1.2.2.18',
-          build: info.build || '30',
-        };
-      } catch (err) {
-        console.warn('[AppUpdateService] Could not retrieve native App.getInfo():', err);
-      }
+      return { version: nativeVersion, build: nativeBuild };
     }
-    return { version: '1.2.2.18', build: '30' };
+    return { version: '1.2.2.110', build: '46' };
   }
 
   getDisplayVersion() {
@@ -295,8 +309,8 @@ class AppUpdateService {
         this.updateState.requiresNativeApk = false;
         this.updateState.forceUpdate = false;
 
-        // Auto-download OTA live update silently in the background!
-        if (!manual && !this.isDownloadingOta) {
+        // Auto-download OTA live update silently in the background (even when manually refreshed!)
+        if (!this.isDownloadingOta) {
           this.autoDownloadOtaInBackground();
         }
       } else {
@@ -306,7 +320,11 @@ class AppUpdateService {
 
       if (manual) {
         this.updateState.manualCheck = true;
-        if (updateAvailable) {
+        if (this.updateState.otaAvailable && !this.updateState.requiresNativeApk) {
+          this.updateState.manualCheckStatus = 'update_available';
+          this.updateState.manualCheckMessage = `Live OTA v${this.updateState.otaVersion} ready!`;
+          this.updateState.isDismissed = false;
+        } else if (updateAvailable) {
           this.updateState.manualCheckStatus = 'update_available';
           this.updateState.manualCheckMessage = `New version v${latestVersion} is available!`;
           this.updateState.isDismissed = false;
@@ -725,7 +743,7 @@ class AppUpdateService {
     // 1. Initial non-blocking check on app startup
     this.checkForUpdates();
 
-    // 2. Non-blocking check on app resume (throttled to at most once per 15 minutes)
+    // 2. Non-blocking check on app resume (throttled to at most once per 2 minutes)
     try {
       let lastResumeCheck = 0;
       App.addListener('appStateChange', ({ isActive }) => {
@@ -735,7 +753,7 @@ class AppUpdateService {
             this.installDownloadedApk();
           } else {
             const now = Date.now();
-            if (now - lastResumeCheck > 15 * 60 * 1000) {
+            if (now - lastResumeCheck > 2 * 60 * 1000) {
               lastResumeCheck = now;
               this.checkForUpdates();
             }
