@@ -21,7 +21,7 @@ import {
 /**
  * Renders release notes text with responsive, mobile-first embedded screenshots, GIFs, and videos
  */
-function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
+function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [], isDark = true }) {
   const [activePreview, setActivePreview] = useState(null);
 
   const parsed = useMemo(() => {
@@ -142,7 +142,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
         return (
-          <strong key={i} style={{ color: '#ffffff', fontWeight: 700 }}>
+          <strong key={i} style={{ color: isDark ? '#ffffff' : '#1E1D1B', fontWeight: 700 }}>
             {part.slice(2, -2)}
           </strong>
         );
@@ -165,10 +165,10 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
                   style={{
                     fontSize: '0.925rem',
                     fontWeight: 800,
-                    color: '#ffffff',
+                    color: isDark ? '#ffffff' : '#1F1D1B',
                     marginTop: idx > 0 ? '10px' : '2px',
                     marginBottom: '4px',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
+                    borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #E5DEC9',
                     paddingBottom: '3px',
                   }}
                 >
@@ -184,7 +184,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
                   style={{
                     fontSize: '0.85rem',
                     fontWeight: 700,
-                    color: '#e0e7ff',
+                    color: isDark ? '#e0e7ff' : '#9C5B49',
                     marginTop: idx > 0 ? '8px' : '2px',
                     marginBottom: '3px',
                   }}
@@ -201,7 +201,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
                   style={{
                     fontSize: '0.8rem',
                     fontWeight: 700,
-                    color: '#38bdf8',
+                    color: isDark ? '#38bdf8' : '#0284c7',
                     marginTop: idx > 0 ? '6px' : '2px',
                     marginBottom: '3px',
                   }}
@@ -217,7 +217,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
                 key={idx}
                 style={{
                   fontSize: '0.78rem',
-                  color: 'rgba(255, 255, 255, 0.85)',
+                  color: isDark ? 'rgba(255, 255, 255, 0.85)' : '#44413C',
                   lineHeight: 1.45,
                   marginBottom: '5px',
                   display: 'flex',
@@ -227,7 +227,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [] }) {
               >
                 {isBullet ? (
                   <>
-                    <span style={{ color: '#818cf8', fontWeight: 800, flexShrink: 0, marginTop: '1px' }}>•</span>
+                    <span style={{ color: isDark ? '#818cf8' : '#C07660', fontWeight: 800, flexShrink: 0, marginTop: '1px' }}>•</span>
                     <span style={{ flex: 1 }}>{renderFormattedText(line.replace(/^[•\-*]\s*/, ''))}</span>
                   </>
                 ) : (
@@ -573,8 +573,15 @@ export default function AppUpdateModal() {
     secondaryBtnColor: isDark ? '#FAF7F2' : '#272824',
     stickyFooterBg: isDark ? 'linear-gradient(to top, #231E1A 92%, rgba(35, 30, 26, 0.95) 100%)' : 'linear-gradient(to top, #FFFFFF 92%, rgba(255, 255, 255, 0.95) 100%)',
     stickyFooterBorder: isDark ? '1px solid #383028' : '1px solid #EFEAE0',
-    cardBoxBg: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FAF8F5',
-    cardBoxBorder: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #E6E0D5',
+    cardBoxBg: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FAF6EE',
+    cardBoxBorder: isDark ? '1px solid rgba(255, 255, 255, 0.09)' : '1px solid #E3DAC8',
+    whatsNewBg: isDark ? 'rgba(0, 0, 0, 0.35)' : '#F8F4EC',
+    whatsNewBorder: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E5DCCB',
+    progressTrackBg: isDark ? 'rgba(255, 255, 255, 0.1)' : '#EAE2D4',
+    accentInfoColor: isDark ? '#38bdf8' : '#0369a1',
+    accentBadgeColor: isDark ? '#a5b4fc' : '#4338ca',
+    emeraldColor: isDark ? '#34d399' : '#047857',
+    pillBg: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EFE9DC',
   };
 
   return (
@@ -780,10 +787,10 @@ export default function AppUpdateModal() {
                 <AlertCircle size={30} />
               </div>
 
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800 }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: modalStyle.color }}>
                 Check for Updates
               </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.875rem', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.875rem', color: modalStyle.subText, lineHeight: 1.5 }}>
                 {state.manualCheckMessage || state.errorMessage || 'Unable to check for updates. Please check your internet connection and try again.'}
               </p>
 
@@ -794,10 +801,10 @@ export default function AppUpdateModal() {
                   style={{
                     flex: 1,
                     padding: '0.75rem',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    color: 'rgba(255, 255, 255, 0.85)',
+                    borderRadius: '12px',
+                    border: modalStyle.secondaryBtnBorder,
+                    background: modalStyle.secondaryBtnBg,
+                    color: modalStyle.secondaryBtnColor,
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
@@ -833,56 +840,74 @@ export default function AppUpdateModal() {
           )}
 
           {/* ============================================================== */}
-          {/* CASE 2: Active In-App Downloading with Live Progress Bar */}
+          {/* CASE 2: Active In-App Downloading with Live Interactive Progress */}
           {/* ============================================================== */}
           {isDownloading && (
             <div style={{ textAlign: 'center', padding: '0.5rem 0' }}>
               {/* Animated Download Pulse Icon */}
               <div
                 style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '20px',
-                  background: 'rgba(99, 102, 241, 0.15)',
-                  border: '1px solid rgba(99, 102, 241, 0.35)',
+                  width: '68px',
+                  height: '68px',
+                  borderRadius: '22px',
+                  background: isDark ? 'rgba(201, 130, 109, 0.18)' : '#F9EBE6',
+                  border: isDark ? '1px solid rgba(201, 130, 109, 0.35)' : '1px solid #EBC7BB',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  margin: '0 auto 1.25rem',
-                  color: '#818cf8',
+                  margin: '0 auto 1.15rem',
+                  color: isDark ? '#D88B74' : '#9C5B49',
+                  boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 20px rgba(156, 91, 73, 0.15)',
                   position: 'relative',
                 }}
               >
-                <ArrowDownCircle size={32} />
+                <ArrowDownCircle size={34} />
               </div>
 
-              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.01em' }}>
+              <div
+                style={{
+                  display: 'inline-block',
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  background: isDark ? 'rgba(56, 189, 248, 0.14)' : '#E0F2FE',
+                  color: modalStyle.accentInfoColor,
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  marginBottom: '8px',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                VERIFIED PACKAGE STREAM
+              </div>
+
+              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.01em', color: modalStyle.color }}>
                 Downloading HostelCare v{state.latestVersion}
               </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.7)' }}>
-                Please stay in the app while the update is being downloaded.
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: modalStyle.subText }}>
+                {state.statusMessage || 'Please stay in the app while the update downloads securely.'}
               </p>
 
               {/* Progress Bar Container */}
               <div
                 style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
+                  background: modalStyle.progressTrackBg,
                   borderRadius: '999px',
-                  height: '10px',
+                  height: '12px',
                   width: '100%',
                   overflow: 'hidden',
                   marginBottom: '0.75rem',
                   position: 'relative',
+                  border: modalStyle.cardBoxBorder,
                 }}
               >
                 <div
                   style={{
                     height: '100%',
                     width: `${percent}%`,
-                    background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #38bdf8 100%)',
+                    background: 'linear-gradient(90deg, #9C5B49 0%, #C9826D 50%, #38bdf8 100%)',
                     borderRadius: '999px',
                     transition: 'width 0.2s ease-out',
-                    boxShadow: '0 0 12px rgba(99, 102, 241, 0.8)',
+                    boxShadow: '0 0 12px rgba(201, 130, 109, 0.65)',
                   }}
                 />
               </div>
@@ -893,8 +918,8 @@ export default function AppUpdateModal() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  fontSize: '0.8rem',
-                  color: 'rgba(255, 255, 255, 0.65)',
+                  fontSize: '0.82rem',
+                  color: modalStyle.subText,
                   marginBottom: '1.25rem',
                   fontWeight: 600,
                 }}
@@ -902,7 +927,16 @@ export default function AppUpdateModal() {
                 <span>
                   {bytesDownloadedMb} MB {totalBytesMb ? `/ ${totalBytesMb} MB` : ''}
                 </span>
-                <span style={{ color: '#38bdf8', fontWeight: 800 }}>
+                <span
+                  style={{
+                    color: modalStyle.accentInfoColor,
+                    fontWeight: 800,
+                    background: isDark ? 'rgba(56, 189, 248, 0.14)' : '#E0F2FE',
+                    padding: '2px 9px',
+                    borderRadius: '999px',
+                    fontSize: '0.78rem',
+                  }}
+                >
                   {percent}%
                 </span>
               </div>
@@ -914,15 +948,15 @@ export default function AppUpdateModal() {
                   onClick={handleCancelDownload}
                   style={{
                     width: '100%',
-                    padding: '0.7rem',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    color: 'rgba(255, 255, 255, 0.75)',
+                    padding: '0.75rem',
+                    borderRadius: '12px',
+                    border: modalStyle.secondaryBtnBorder,
+                    background: modalStyle.secondaryBtnBg,
+                    color: modalStyle.secondaryBtnColor,
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
-                    transition: 'background 0.2s',
+                    transition: 'all 0.2s',
                   }}
                 >
                   Cancel Download
@@ -933,8 +967,9 @@ export default function AppUpdateModal() {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: '#38bdf8',
-                    fontSize: '0.74rem',
+                    color: modalStyle.accentInfoColor,
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
                     textDecoration: 'underline',
                     cursor: 'pointer',
                     padding: '4px',
@@ -945,7 +980,7 @@ export default function AppUpdateModal() {
                   }}
                 >
                   <ExternalLink size={13} />
-                  Taking too long on hostel network? Download directly via browser
+                  Slow on hostel Wi-Fi? Download directly via browser
                 </button>
               </div>
             </div>
@@ -961,23 +996,23 @@ export default function AppUpdateModal() {
                   width: '56px',
                   height: '56px',
                   borderRadius: '16px',
-                  background: 'rgba(245, 158, 11, 0.15)',
-                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  background: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+                  border: isDark ? '1px solid rgba(245, 158, 11, 0.35)' : '1px solid #FDE68A',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto 1rem',
-                  color: '#f59e0b',
+                  color: '#d97706',
                 }}
               >
                 <SettingsIcon size={28} />
               </div>
 
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800 }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: modalStyle.color }}>
                 Install Permission Required
               </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
-                Android requires permission to install updates directly inside HostelCare. Please enable <strong>"Allow from this source"</strong> in Settings, then return to the app.
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: modalStyle.subText, lineHeight: 1.5 }}>
+                Android requires permission to install updates directly inside HostelCare. Please enable <strong style={{ color: modalStyle.color }}>"Allow from this source"</strong> in Settings, then return to the app.
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -987,7 +1022,7 @@ export default function AppUpdateModal() {
                   style={{
                     width: '100%',
                     padding: '0.8rem',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                     color: '#ffffff',
@@ -1011,10 +1046,10 @@ export default function AppUpdateModal() {
                   style={{
                     width: '100%',
                     padding: '0.75rem',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    color: '#ffffff',
+                    borderRadius: '12px',
+                    border: modalStyle.secondaryBtnBorder,
+                    background: modalStyle.secondaryBtnBg,
+                    color: modalStyle.secondaryBtnColor,
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
@@ -1036,23 +1071,23 @@ export default function AppUpdateModal() {
                   width: '60px',
                   height: '60px',
                   borderRadius: '18px',
-                  background: 'rgba(56, 189, 248, 0.15)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: isDark ? 'rgba(56, 189, 248, 0.15)' : '#E0F2FE',
+                  border: isDark ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid #BAE6FD',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto 1.25rem',
-                  color: '#38bdf8',
+                  color: modalStyle.accentInfoColor,
                 }}
               >
                 <PackageCheck size={32} />
               </div>
 
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 800 }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 800, color: modalStyle.color }}>
                 System Installer Launched
               </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
-                Android's installation screen is now active. Please tap <strong>"Update"</strong> on your device screen to finish.
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: modalStyle.subText, lineHeight: 1.5 }}>
+                Android's installation screen is now active. Please tap <strong style={{ color: modalStyle.color }}>"Update"</strong> on your device screen to finish.
               </p>
 
               <button
@@ -1061,13 +1096,14 @@ export default function AppUpdateModal() {
                 style={{
                   width: '100%',
                   padding: '0.75rem',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   border: 'none',
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                  background: modalStyle.actionBtnUpdateBg,
                   color: '#ffffff',
                   fontWeight: 700,
                   fontSize: '0.9rem',
                   cursor: 'pointer',
+                  boxShadow: modalStyle.actionBtnUpdateShadow,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1090,8 +1126,8 @@ export default function AppUpdateModal() {
                   width: '56px',
                   height: '56px',
                   borderRadius: '16px',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  background: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+                  border: isDark ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid #FECACA',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1102,10 +1138,10 @@ export default function AppUpdateModal() {
                 <AlertCircle size={30} />
               </div>
 
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800 }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: modalStyle.color }}>
                 Update Failed
               </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: modalStyle.subText, lineHeight: 1.5 }}>
                 {state.errorMessage || 'Unable to download the update package. Please check your internet connection and try again.'}
               </p>
 
@@ -1117,10 +1153,10 @@ export default function AppUpdateModal() {
                     style={{
                       flex: 1,
                       padding: '0.75rem',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      background: 'rgba(255, 255, 255, 0.08)',
-                      color: 'rgba(255, 255, 255, 0.8)',
+                      borderRadius: '12px',
+                      border: modalStyle.secondaryBtnBorder,
+                      background: modalStyle.secondaryBtnBg,
+                      color: modalStyle.secondaryBtnColor,
                       fontWeight: 600,
                       fontSize: '0.85rem',
                       cursor: 'pointer',
@@ -1135,13 +1171,14 @@ export default function AppUpdateModal() {
                   style={{
                     flex: state.forceUpdate ? 1 : 2,
                     padding: '0.75rem',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
-                    background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                    background: modalStyle.actionBtnUpdateBg,
                     color: '#ffffff',
                     fontWeight: 700,
                     fontSize: '0.875rem',
                     cursor: 'pointer',
+                    boxShadow: modalStyle.actionBtnUpdateShadow,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1161,10 +1198,10 @@ export default function AppUpdateModal() {
                   width: '100%',
                   marginTop: '10px',
                   padding: '0.72rem',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                  background: 'rgba(56, 189, 248, 0.12)',
-                  color: '#38bdf8',
+                  borderRadius: '12px',
+                  border: isDark ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid #7DD3FC',
+                  background: isDark ? 'rgba(56, 189, 248, 0.12)' : '#F0F9FF',
+                  color: modalStyle.accentInfoColor,
                   fontWeight: 700,
                   fontSize: '0.85rem',
                   cursor: 'pointer',
@@ -1188,24 +1225,40 @@ export default function AppUpdateModal() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
                 <div
                   style={{
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '14px',
-                    background: state.forceUpdate ? 'rgba(239, 68, 68, 0.2)' : 'rgba(99, 102, 241, 0.2)',
-                    border: state.forceUpdate ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(99, 102, 241, 0.35)',
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '15px',
+                    background: state.forceUpdate
+                      ? (isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEE2E2')
+                      : isOtaMode
+                      ? (isDark ? 'rgba(16, 185, 129, 0.2)' : '#D1FAE5')
+                      : (isDark ? 'rgba(201, 130, 109, 0.2)' : '#F9EBE6'),
+                    border: state.forceUpdate
+                      ? '1px solid rgba(239, 68, 68, 0.4)'
+                      : isOtaMode
+                      ? '1px solid rgba(16, 185, 129, 0.4)'
+                      : (isDark ? '1px solid rgba(201, 130, 109, 0.4)' : '1px solid #EBC7BB'),
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: state.forceUpdate ? '#f87171' : '#818cf8',
+                    color: state.forceUpdate ? '#dc2626' : isOtaMode ? modalStyle.emeraldColor : (isDark ? '#D88B74' : '#9C5B49'),
+                    flexShrink: 0,
                   }}
                 >
-                  {state.forceUpdate ? <AlertCircle size={26} /> : <Sparkles size={26} />}
+                  {state.forceUpdate ? <AlertCircle size={26} /> : isOtaMode ? <Zap size={25} /> : <Sparkles size={25} />}
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: state.forceUpdate ? '#f87171' : isOtaMode ? '#34d399' : '#a5b4fc', letterSpacing: '0.04em' }}>
+                  <div
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      color: state.forceUpdate ? '#dc2626' : isOtaMode ? modalStyle.emeraldColor : (isDark ? '#D88B74' : '#9C5B49'),
+                      letterSpacing: '0.05em',
+                    }}
+                  >
                     {state.forceUpdate ? 'CRITICAL UPDATE REQUIRED' : isOtaMode ? '⚡ LIVE OTA WEB UPDATE' : 'HOSTELCARE IN-APP UPDATE'}
                   </div>
-                  <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>
+                  <h3 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 800, color: modalStyle.color, fontFamily: modalStyle.fontTitle }}>
                     {state.forceUpdate ? 'Update Required to Continue' : isOtaMode ? 'Instant Live Update Ready' : 'New Version Available!'}
                   </h3>
                 </div>
@@ -1214,29 +1267,70 @@ export default function AppUpdateModal() {
               {/* Version Comparison Card */}
               <div
                 style={{
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  borderRadius: '12px',
-                  padding: '0.75rem 1rem',
+                  background: modalStyle.cardBoxBg,
+                  borderRadius: '14px',
+                  padding: '0.8rem 1rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   fontSize: '0.825rem',
                   marginBottom: '1rem',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  border: modalStyle.cardBoxBorder,
                 }}
               >
-                <span style={{ color: 'rgba(255, 255, 255, 0.65)' }}>
-                  Current: <strong>v{state.currentVersion}</strong>
+                <span style={{ color: modalStyle.subText }}>
+                  Current: <strong style={{ color: modalStyle.color }}>v{state.currentVersion}</strong>
                 </span>
-                <span style={{ color: '#818cf8', fontWeight: 700 }}>→</span>
-                <span style={{ color: isOtaMode ? '#34d399' : '#38bdf8', fontWeight: 800 }}>
+                <span style={{ color: isDark ? '#D88B74' : '#9C5B49', fontWeight: 800 }}>→</span>
+                <span style={{ color: isOtaMode ? modalStyle.emeraldColor : modalStyle.accentInfoColor, fontWeight: 800 }}>
                   Available: <strong>v{isOtaMode ? (state.otaVersion || state.latestVersion) : state.latestVersion}</strong>
-                  {isOtaMode && <span style={{ marginLeft: '6px', fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(52, 211, 153, 0.15)', color: '#34d399' }}>Live Bundle</span>}
+                  {isOtaMode && (
+                    <span
+                      style={{
+                        marginLeft: '6px',
+                        fontSize: '0.68rem',
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        background: isDark ? 'rgba(52, 211, 153, 0.15)' : '#D1FAE5',
+                        color: modalStyle.emeraldColor,
+                      }}
+                    >
+                      Live Bundle
+                    </span>
+                  )}
                 </span>
               </div>
 
+              {/* Live OTA Progress Indicator when applying */}
+              {isOtaDownloading && (
+                <div
+                  style={{
+                    background: modalStyle.cardBoxBg,
+                    border: modalStyle.cardBoxBorder,
+                    borderRadius: '12px',
+                    padding: '0.75rem 0.9rem',
+                    marginBottom: '1rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700, color: modalStyle.emeraldColor, marginBottom: '6px' }}>
+                    <span>⚡ Downloading Live OTA Bundle...</span>
+                    <span>{state?.otaProgress || 0}%</span>
+                  </div>
+                  <div style={{ height: '8px', background: modalStyle.progressTrackBg, borderRadius: '999px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${state?.otaProgress || 0}%`,
+                        background: 'linear-gradient(90deg, #059669 0%, #10b981 100%)',
+                        transition: 'width 0.2s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Message */}
-              <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.8)', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 1rem', fontSize: '0.86rem', color: modalStyle.subText, lineHeight: 1.55 }}>
                 {state.updateMessage || 'A new update for HostelCare is ready to install directly inside the app.'}
               </p>
 
@@ -1245,19 +1339,19 @@ export default function AppUpdateModal() {
                 <div
                   className="app-update-whats-new-box"
                   style={{
-                    background: 'rgba(0, 0, 0, 0.35)',
-                    borderRadius: '12px',
-                    padding: '0.75rem 0.9rem',
+                    background: modalStyle.whatsNewBg,
+                    borderRadius: '14px',
+                    padding: '0.85rem 0.95rem',
                     marginBottom: '1rem',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    border: modalStyle.whatsNewBorder,
                   }}
                 >
                   <div
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: '0.78rem',
                       fontWeight: 700,
-                      color: '#38bdf8',
-                      marginBottom: '6px',
+                      color: isDark ? '#D88B74' : '#9C5B49',
+                      marginBottom: '8px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -1268,11 +1362,11 @@ export default function AppUpdateModal() {
                     </span>
                     <span
                       style={{
-                        fontSize: '0.65rem',
-                        color: 'rgba(255, 255, 255, 0.65)',
-                        background: 'rgba(255, 255, 255, 0.08)',
-                        padding: '2px 7px',
-                        borderRadius: '6px',
+                        fontSize: '0.66rem',
+                        color: modalStyle.subText,
+                        background: modalStyle.pillBg,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
                         fontWeight: 600,
                       }}
                     >
@@ -1293,6 +1387,7 @@ export default function AppUpdateModal() {
                     <ChangelogMediaRenderer
                       releaseNotes={state.releaseNotes}
                       releaseMedia={state.releaseMedia}
+                      isDark={isDark}
                     />
                   </div>
                 </div>
@@ -1305,13 +1400,14 @@ export default function AppUpdateModal() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    fontSize: '0.7rem',
-                    color: '#34d399',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    color: modalStyle.emeraldColor,
                     marginBottom: '1rem',
-                    padding: '0.4rem 0.6rem',
-                    background: 'rgba(52, 211, 153, 0.1)',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(52, 211, 153, 0.25)',
+                    padding: '0.45rem 0.7rem',
+                    background: isDark ? 'rgba(52, 211, 153, 0.1)' : '#ECFDF5',
+                    borderRadius: '10px',
+                    border: isDark ? '1px solid rgba(52, 211, 153, 0.25)' : '1px solid #A7F3D0',
                   }}
                 >
                   <ShieldCheck size={14} style={{ flexShrink: 0 }} />
@@ -1323,13 +1419,13 @@ export default function AppUpdateModal() {
               {state.apkDownloadError && (
                 <div
                   style={{
-                    background: 'rgba(239, 68, 68, 0.15)',
-                    border: '1px solid rgba(239, 68, 68, 0.35)',
-                    borderRadius: '8px',
+                    background: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+                    border: isDark ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid #FECACA',
+                    borderRadius: '10px',
                     padding: '0.65rem 0.85rem',
                     marginBottom: '1rem',
                     fontSize: '0.75rem',
-                    color: '#fca5a5',
+                    color: isDark ? '#fca5a5' : '#b91c1c',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
@@ -1365,7 +1461,7 @@ export default function AppUpdateModal() {
                     style={{
                       flex: '1 1 70px',
                       padding: '0.75rem',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: modalStyle.secondaryBtnBorder,
                       background: modalStyle.secondaryBtnBg,
                       color: modalStyle.secondaryBtnColor,
@@ -1384,10 +1480,10 @@ export default function AppUpdateModal() {
                   style={{
                     flex: '1 1 105px',
                     padding: '0.75rem',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    color: '#a5b4fc',
+                    borderRadius: '12px',
+                    border: modalStyle.secondaryBtnBorder,
+                    background: modalStyle.secondaryBtnBg,
+                    color: modalStyle.accentBadgeColor,
                     fontWeight: 600,
                     fontSize: '0.825rem',
                     cursor: rechecking ? 'not-allowed' : 'pointer',
@@ -1408,13 +1504,13 @@ export default function AppUpdateModal() {
                   style={{
                     flex: state.forceUpdate ? '2 1 180px' : '2 1 135px',
                     padding: '0.75rem',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: state.forceUpdate
                       ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
                       : isOtaMode
                       ? 'linear-gradient(135deg, #059669 0%, #10b981 100%)'
-                      : 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                      : modalStyle.actionBtnUpdateBg,
                     color: '#ffffff',
                     fontWeight: 700,
                     fontSize: '0.875rem',
@@ -1423,7 +1519,7 @@ export default function AppUpdateModal() {
                       ? '0 4px 15px rgba(239, 68, 68, 0.4)'
                       : isOtaMode
                       ? '0 4px 15px rgba(16, 185, 129, 0.4)'
-                      : '0 4px 15px rgba(99, 102, 241, 0.4)',
+                      : modalStyle.actionBtnUpdateShadow,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1434,7 +1530,7 @@ export default function AppUpdateModal() {
                   {isOtaDownloading
                     ? `Applying Live Update (${state?.otaProgress || 0}%)...`
                     : isOtaMode
-                    ? '⚡ Apply Live Update (Instant)'
+                    ? '⚡ Apply Live Update'
                     : state.forceUpdate
                     ? 'Update Now (Required)'
                     : 'Update Now'}

@@ -171,13 +171,9 @@ export default function CallingOverlay() {
           </button>
         </div>
       )}
-      {/* Anti-Leak Live Security Watermark Overlay */}
-      <div className="hc-call-watermark-overlay">
-        {[...Array(9)].map((_, i) => (
-          <div key={i} className="hc-call-watermark-tag">
-            {watermarkText}
-          </div>
-        ))}
+      {/* Subtle Single Corner Anti-Leak Security Watermark */}
+      <div className="hc-call-corner-watermark" aria-hidden="true">
+        {watermarkText}
       </div>
 
       {/* Snapshot Toast Indicator */}

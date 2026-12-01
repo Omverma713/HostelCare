@@ -207,28 +207,28 @@
   z-index: 999999;
 }
 
-/* Anti-Leak Live Watermark */
-.hc-call-watermark-overlay {
+/* Single Corner Anti-Leak Watermark (Unobtrusive) */
+.hc-call-corner-watermark {
   position: absolute;
-  inset: 0;
+  bottom: 96px;
+  left: 16px;
+  z-index: 12;
   pointer-events: none;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-around;
-  opacity: 0.12;
-  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 13, 12, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
-.hc-call-watermark-tag {
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  transform: rotate(-25deg);
-  padding: 30px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+.hc-call-fullscreen.is-pip .hc-call-corner-watermark,
+.hc-call-fullscreen.is-mini-pip .hc-call-corner-watermark {
+  display: none !important;
 }
 
 /* Remote Video Display */

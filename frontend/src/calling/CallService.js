@@ -534,7 +534,7 @@ class CallService {
   }
 
   /**
-   * Optimize WebRTC SDP to eliminate playout lag and bufferbloat
+   * Optimize WebRTC SDP to eliminate playout lag, boost initial HD clarity, and prevent bufferbloat
    */
   tuneSdpForLowLatency(sdp) {
     if (!sdp) return sdp;
@@ -545,15 +545,22 @@ class CallService {
         return `${match}\r\na=fmtp:${pt} minptime=10;useinbandfec=1;cbr=1;maxaveragebitrate=32000`;
       });
     }
-    // 2. Cap Video Application-Specific (AS) bandwidth to 1200 kbps to prevent bufferbloat
-    if (!tuned.includes("b=AS:") && tuned.includes("m=video")) {
-      tuned = tuned.replace(/m=video ([^\r\n]+)/, "m=video $1\r\nb=AS:1200");
+    // 2. Cap Video AS bandwidth to 1600 kbps and enforce instant HD start bitrate (1000 kbps)
+    if (tuned.includes("m=video")) {
+      if (!tuned.includes("b=AS:")) {
+        tuned = tuned.replace(/m=video ([^\r\n]+)/, "m=video $1\r\nb=AS:1600");
+      }
+      tuned = tuned.replace(
+        /a=rtpmap:(\d+) (VP8|VP9|H264)\/90000/gi,
+        (match, pt) =>
+          `${match}\r\na=fmtp:${pt} x-google-min-bitrate=500;x-google-start-bitrate=1000;x-google-max-bitrate=1600`
+      );
     }
     return tuned;
   }
 
   /**
-   * Apply hardware encoder constraints: 30fps, 900 kbps, priority high
+   * Apply hardware encoder constraints: 30fps, 1.4 Mbps sharp HD, maintain-framerate, high priority
    */
   applyLowLatencySenderParams() {
     if (!this.peerConnection) return;
@@ -565,8 +572,10 @@ class CallService {
           if (!params.encodings || params.encodings.length === 0) {
             params.encodings = [{}];
           }
-          params.encodings[0].maxBitrate = 900000; // 900 kbps: ultra sharp & zero queueing lag
+          params.degradationPreference = "maintain-framerate";
+          params.encodings[0].maxBitrate = 1400000; // 1.4 Mbps: sharp HD clarity & zero router bufferbloat
           params.encodings[0].maxFramerate = 30;
+          params.encodings[0].scaleResolutionDownBy = 1;
           params.encodings[0].networkPriority = "high";
           params.encodings[0].priority = "high";
           sender.setParameters(params).catch(() => {});
@@ -587,7 +596,7 @@ class CallService {
   }
 
   /**
-   * Acquire local real-time stream (balanced resolution to eliminate lag)
+   * Acquire local crisp HD real-time stream (720p @ 30fps aligned across front & rear lenses)
    */
   async acquireLocalStream(callType = "voice", facingMode = "user") {
     const isVideo = callType === "video";
@@ -601,8 +610,8 @@ class CallService {
       },
       video: isVideo
         ? {
-            width: { ideal: 854, max: 1280 },
-            height: { ideal: 480, max: 720 },
+            width: { ideal: 1280, max: 1280 },
+            height: { ideal: 720, max: 720 },
             frameRate: { ideal: 30, max: 30 },
             facingMode,
           }
@@ -984,29 +993,30 @@ class CallService {
         } catch (_) {}
       }
 
-      // Brief delay so Android Camera2 driver cleanly frees hardware handle
-      await new Promise((resolve) => setTimeout(resolve, 90));
+      // Ultra-brief 35ms delay so Android Camera2 driver frees lens handle cleanly with near-zero switch lag
+      await new Promise((resolve) => setTimeout(resolve, 35));
 
-      // Step 2: Acquire new lens stream with exact facingMode first, then relaxed fallback
+      // Step 2: Acquire new lens stream matching initial 720p@30fps profile (avoids encoder re-init delay!)
       let newStream = null;
       try {
         newStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { exact: nextMode },
-            width: { ideal: 854, max: 1280 },
-            height: { ideal: 480, max: 720 },
+            width: { ideal: 1280, max: 1280 },
+            height: { ideal: 720, max: 720 },
             frameRate: { ideal: 30, max: 30 },
           },
           audio: false,
         });
       } catch (exactErr) {
         console.warn("[CallService] Exact facingMode fallback notice:", exactErr.name);
+        await new Promise((resolve) => setTimeout(resolve, 65));
         try {
           newStream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: nextMode,
-              width: { ideal: 640 },
-              height: { ideal: 480 },
+              width: { ideal: 854, max: 1280 },
+              height: { ideal: 480, max: 720 },
               frameRate: { ideal: 30 },
             },
             audio: false,
