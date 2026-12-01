@@ -12,6 +12,8 @@ export default function CallingOverlay() {
     isMuted,
     isVideoOff,
     remoteVideoOff,
+    isInPiP,
+    resumeNonce,
     formattedDuration,
     acceptCall,
     rejectCall,
@@ -20,6 +22,7 @@ export default function CallingOverlay() {
     toggleVideo,
     switchCamera,
     captureSnapshot,
+    enterPipMode,
   } = useCall();
 
   const localVideoRef = useRef(null);
@@ -35,7 +38,7 @@ export default function CallingOverlay() {
     return () => clearInterval(timer);
   }, []);
 
-  // Bind local stream to local video element
+  // Bind local stream to local video element (auto-resumes after app switch / PiP)
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       if (localVideoRef.current.srcObject !== localStream) {
@@ -43,9 +46,9 @@ export default function CallingOverlay() {
       }
       localVideoRef.current.play?.().catch(() => {});
     }
-  }, [localStream, isVideoOff, currentCall?.status]);
+  }, [localStream, isVideoOff, currentCall?.status, resumeNonce, isInPiP]);
 
-  // Bind remote stream to remote video element
+  // Bind remote stream to remote video element (auto-resumes after app switch / PiP)
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       if (remoteVideoRef.current.srcObject !== remoteStream) {
@@ -53,7 +56,7 @@ export default function CallingOverlay() {
       }
       remoteVideoRef.current.play?.().catch(() => {});
     }
-  }, [remoteStream, remoteVideoOff, currentCall?.status]);
+  }, [remoteStream, remoteVideoOff, currentCall?.status, resumeNonce, isInPiP]);
 
   if (!currentCall) return null;
 
@@ -134,7 +137,7 @@ export default function CallingOverlay() {
   const watermarkText = `${user?.registrationNumber || user?.role || "HC"} • ${currentTime} • SECURE`;
 
   return (
-    <div className="hc-call-fullscreen">
+    <div className={`hc-call-fullscreen ${isInPiP ? "is-pip" : ""}`}>
       {/* Anti-Leak Live Security Watermark Overlay */}
       <div className="hc-call-watermark-overlay">
         {[...Array(9)].map((_, i) => (
@@ -326,6 +329,20 @@ export default function CallingOverlay() {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
               <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+          </button>
+        )}
+
+        {/* Picture-in-Picture Minimize Window */}
+        {isVideo && isConnected && (
+          <button
+            className="hc-call-action-btn"
+            onClick={enterPipMode}
+            title="Minimize to Floating PiP Window"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
+              <rect x="11" y="11" width="9" height="7" rx="1" fill="currentColor"></rect>
             </svg>
           </button>
         )}

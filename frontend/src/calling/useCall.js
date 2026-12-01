@@ -89,6 +89,10 @@ export function useCall() {
     return callService.captureSnapshot(videoEl);
   }, []);
 
+  const enterPipMode = useCallback(async () => {
+    await callService.enterPipMode();
+  }, []);
+
   const formatDuration = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -107,5 +111,6 @@ export function useCall() {
     toggleVideo,
     switchCamera,
     captureSnapshot,
+    enterPipMode,
   };
 }

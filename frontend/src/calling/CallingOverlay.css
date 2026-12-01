@@ -496,3 +496,27 @@
     height: 54px;
   }
 }
+
+/* ============================================================
+   5. ANDROID PICTURE-IN-PICTURE (PiP) FLOATING MODE
+   Hides headers, watermarks, and controls so remote video stays uncropped & live
+   ============================================================ */
+.hc-call-fullscreen.is-pip .hc-call-header,
+.hc-call-fullscreen.is-pip .hc-call-bottom-dock,
+.hc-call-fullscreen.is-pip .hc-call-watermark-overlay,
+.hc-call-fullscreen.is-pip .hc-call-status-toast {
+  display: none !important;
+}
+
+.hc-call-fullscreen.is-pip .hc-call-local-pip {
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 62px;
+  border-radius: 8px;
+  border-width: 1px;
+}
+
+.hc-call-fullscreen.is-pip .hc-call-remote-video {
+  object-fit: cover;
+}

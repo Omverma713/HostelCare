@@ -4,7 +4,26 @@
  */
 
 import { io } from "socket.io-client";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { App as CapApp } from "@capacitor/app";
+
+const CallBridge = registerPlugin("CallBridgePlugin");
+
+function getCallBridge() {
+  if (
+    typeof window !== "undefined" &&
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable("CallBridgePlugin")
+  ) {
+    return CallBridge;
+  }
+  return null;
+}
+
+function getApiBase() {
+  const socketUrl = getSocketUrl();
+  return `${socketUrl}/api/v1`;
+}
 
 // Default Google Public STUN Servers
 const DEFAULT_ICE_SERVERS = [
@@ -50,6 +69,11 @@ class CallService {
     this.remoteVideoOff = false;
     this.isSpeakerOn = true;
     this.iceCandidatesQueue = [];
+    this.isInPiP = false;
+    this.resumeNonce = 0;
+    this.nativeBridgeReady = false;
+    this.lifecycleReady = false;
+    this.lastToken = null;
 
     // Procedural Web Audio context for ringtones
     this.audioCtx = null;
@@ -85,14 +109,239 @@ class CallService {
       remoteVideoOff: this.remoteVideoOff,
       isSpeakerOn: this.isSpeakerOn,
       facingMode: this.facingMode,
+      isInPiP: this.isInPiP,
+      resumeNonce: this.resumeNonce,
     };
+  }
+
+  /**
+   * Setup native Android CallBridge listeners & app resume anti-freeze recovery
+   */
+  initNativeAndLifecycleHooks() {
+    if (!this.lifecycleReady) {
+      this.lifecycleReady = true;
+
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && this.currentCall?.status === "connected") {
+            this.recoverMediaAfterResume();
+          }
+        });
+      }
+
+      if (Capacitor.isNativePlatform()) {
+        try {
+          CapApp.addListener("appStateChange", ({ isActive }) => {
+            if (isActive && this.currentCall?.status === "connected") {
+              this.recoverMediaAfterResume();
+            }
+          });
+        } catch (e) {
+          console.warn("[CallService] CapApp appStateChange notice:", e);
+        }
+      }
+    }
+
+    const bridge = getCallBridge();
+    if (bridge && !this.nativeBridgeReady) {
+      this.nativeBridgeReady = true;
+      bridge
+        .addListener("nativeCallAction", async (event) => {
+          if (!event || !event.action) return;
+          console.log("[CallService] Native CallBridge action:", event);
+
+          if (event.action === "accept") {
+            await this.handleNativeAcceptAction(event);
+          } else if (event.action === "decline") {
+            if (this.currentCall && this.currentCall.callId === event.callId) {
+              this.rejectCall("receiver_declined");
+            } else {
+              this.cleanup();
+            }
+          } else if (event.action === "hangup") {
+            this.endCall("notification_hangup");
+          } else if (event.action === "cancel") {
+            if (this.currentCall && (!event.callId || this.currentCall.callId === event.callId)) {
+              this.stopRingtone();
+              this.cleanup();
+            }
+          } else if (event.action === "incoming_push") {
+            if (!this.currentCall) {
+              this.currentCall = {
+                callId: event.callId,
+                role: "receiver",
+                partnerId: event.callerId,
+                partnerName: event.callerName,
+                partnerRole: event.callerRole,
+                callType: event.callType || "voice",
+                ticketId: event.ticketId,
+                roomInfo: event.roomInfo,
+                status: "incoming_ringing",
+              };
+              this.startRingtone();
+              this.notify();
+            }
+          } else if (event.action === "pipChanged") {
+            this.isInPiP = Boolean(event.active);
+            if (!this.isInPiP && this.currentCall?.status === "connected") {
+              this.recoverMediaAfterResume();
+            }
+            this.notify();
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  /**
+   * Handle pending Answer / Incoming call from lockscreen launch or active ring
+   */
+  async syncPendingNativeOrServerCall(token) {
+    const bridge = getCallBridge();
+    if (bridge) {
+      try {
+        await bridge.setAuthToken({ token: token || "" });
+        const pending = await bridge.consumePendingCallAction();
+        if (pending && pending.callId) {
+          if (pending.action === "accept") {
+            await this.handleNativeAcceptAction(pending);
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("[CallService] consumePendingCallAction notice:", e);
+      }
+    }
+
+    // Fallback check against server in case notification body opened the app cleanly
+    if (!this.currentCall && token) {
+      try {
+        const res = await fetch(`${getApiBase()}/calling/pending`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.success && data.pendingCall && !this.currentCall) {
+            const p = data.pendingCall;
+            this.currentCall = {
+              callId: p.callId,
+              role: "receiver",
+              partnerId: p.callerId,
+              partnerName: p.callerName,
+              partnerRole: p.callerRole,
+              callType: p.callType || "voice",
+              ticketId: p.ticketId,
+              roomInfo: p.roomInfo,
+              status: "incoming_ringing",
+            };
+            this.startRingtone();
+            this.notify();
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  async handleNativeAcceptAction(payload) {
+    if (!payload || !payload.callId) return;
+    this.stopRingtone();
+    this.currentCall = {
+      callId: payload.callId,
+      role: "receiver",
+      partnerId: payload.callerId,
+      partnerName: payload.callerName || "HostelCare User",
+      partnerRole: payload.callerRole || "member",
+      callType: payload.callType || "voice",
+      ticketId: payload.ticketId || "",
+      roomInfo: payload.roomInfo || "",
+      status: "incoming_ringing",
+    };
+    this.notify();
+    try {
+      await this.acceptCall();
+    } catch (err) {
+      console.warn("[CallService] Auto-accept from lockscreen notice:", err);
+    }
+  }
+
+  async waitForSocketReady(timeoutMs = 5000) {
+    if (this.socket && this.socket.connected) return true;
+    const token = this.lastToken || localStorage.getItem("token");
+    if (!this.socket && token) {
+      this.connect(token);
+    }
+    return new Promise((resolve) => {
+      if (!this.socket) return resolve(false);
+      if (this.socket.connected) return resolve(true);
+      const timer = setTimeout(() => resolve(Boolean(this.socket?.connected)), timeoutMs);
+      this.socket.once("connect", () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  }
+
+  activateNativeOngoingService() {
+    const bridge = getCallBridge();
+    if (!bridge || !this.currentCall) return;
+    const isVideo = this.currentCall.callType === "video";
+    bridge
+      .startOngoingCall({
+        callId: this.currentCall.callId,
+        partnerName: this.currentCall.partnerName || "HostelCare User",
+        callType: this.currentCall.callType || "voice",
+      })
+      .catch(() => {});
+    bridge
+      .setCallVideoState({
+        inCall: true,
+        isVideoCall: isVideo,
+      })
+      .catch(() => {});
+  }
+
+  async enterPipMode() {
+    const bridge = getCallBridge();
+    if (bridge) {
+      try {
+        await bridge.enterPipMode();
+      } catch (_) {}
+    }
+  }
+
+  recoverMediaAfterResume() {
+    this.resumeNonce += 1;
+    this.applyLowLatencySenderParams();
+
+    if (this.localStream) {
+      const videoTrack = this.localStream.getVideoTracks()[0];
+      if (videoTrack && !this.isVideoOff) {
+        videoTrack.enabled = true;
+        videoTrack.applyConstraints({}).catch(() => {});
+      }
+    }
+
+    if (this.peerConnection) {
+      const state = this.peerConnection.iceConnectionState;
+      if (state === "disconnected" || state === "failed") {
+        this.peerConnection.restartIce();
+      }
+    }
+
+    this.notify();
   }
 
   /**
    * Connect to /calling namespace
    */
   connect(token) {
-    if (this.socket && this.socket.connected) return this.socket;
+    this.lastToken = token;
+    this.initNativeAndLifecycleHooks();
+
+    if (this.socket && this.socket.connected) {
+      this.syncPendingNativeOrServerCall(token);
+      return this.socket;
+    }
 
     const socketBase = getSocketUrl();
     console.log(`[CallService] Connecting to ${socketBase}/calling...`);
@@ -106,6 +355,7 @@ class CallService {
 
     this.socket.on("connect", () => {
       console.log("[CallService] Connected to calling signaling server successfully");
+      this.syncPendingNativeOrServerCall(token);
     });
 
     this.socket.on("connect_error", (err) => {
@@ -115,6 +365,10 @@ class CallService {
     // 1. Incoming Call Alert
     this.socket.on("call:incoming", (data) => {
       console.log("[CallService] Incoming call received:", data);
+      if (this.currentCall && this.currentCall.callId === data.callId) {
+        if (data.iceServers) this.iceServers = data.iceServers;
+        return;
+      }
       this.currentCall = {
         callId: data.callId,
         role: "receiver",
@@ -139,6 +393,7 @@ class CallService {
         this.currentCall.callId = data.callId;
         this.currentCall.status = "connected";
         this.currentCall.connectedAt = new Date();
+        this.activateNativeOngoingService();
         this.notify();
 
         // Create WebRTC Offer
@@ -537,10 +792,20 @@ class CallService {
    * ACCEPT AN INCOMING CALL
    */
   async acceptCall() {
-    if (!this.currentCall || !this.socket) return;
+    if (!this.currentCall) return;
     this.stopRingtone();
 
+    const bridge = getCallBridge();
+    if (bridge) {
+      bridge.cancelIncomingNotification({ callId: this.currentCall.callId }).catch(() => {});
+    }
+
     try {
+      await this.waitForSocketReady(5000);
+      if (!this.socket || !this.socket.connected) {
+        throw new Error("Could not establish connection with calling server");
+      }
+
       await this.acquireLocalStream(this.currentCall.callType);
       this.setupPeerConnection();
 
@@ -554,6 +819,7 @@ class CallService {
 
           this.currentCall.status = "connected";
           this.currentCall.connectedAt = new Date();
+          this.activateNativeOngoingService();
           this.notify();
           resolve(this.currentCall);
         });
@@ -813,6 +1079,16 @@ class CallService {
     this.stopRingtone();
     this.iceCandidatesQueue = [];
 
+    const oldCallId = this.currentCall?.callId || "";
+    const bridge = getCallBridge();
+    if (bridge) {
+      bridge.stopOngoingCall().catch(() => {});
+      bridge.setCallVideoState({ inCall: false, isVideoCall: false }).catch(() => {});
+      if (oldCallId) {
+        bridge.cancelIncomingNotification({ callId: oldCallId }).catch(() => {});
+      }
+    }
+
     if (this.localStream) {
       try {
         this.localStream.getTracks().forEach((track) => track.stop());
@@ -832,6 +1108,7 @@ class CallService {
     this.isMuted = false;
     this.isVideoOff = false;
     this.remoteVideoOff = false;
+    this.isInPiP = false;
     this.notify();
   }
 }

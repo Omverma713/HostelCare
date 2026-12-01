@@ -159,19 +159,32 @@ async function sendPushToSessions(sessions, payload) {
       const rawImg = (payload.imageUrl || payload.image || "").trim();
       const validImg = rawImg.startsWith("http://") || rawImg.startsWith("https://") ? rawImg : undefined;
 
-      // Check if this push is a chat message destined for native WhatsApp MessagingStyle rendering
-      const isChat = payload.data?.type === "chat_message" || Boolean(payload.data?.ticketId) || payload.channelId === "chat_messages";
+      // Check push type: chat_message (MessagingStyle) and incoming_call/call_cancel (WhatsApp CallStyle) MUST use data-only FCM
+      const dataType = payload.data?.type || "";
+      const isCallEvent = dataType === "incoming_call" || dataType === "call_cancel";
+      const isChat = !isCallEvent && (dataType === "chat_message" || Boolean(payload.data?.ticketId) || payload.channelId === "chat_messages");
+      const isDataOnly = isChat || isCallEvent;
 
       // Clean sender title: avoid appending "(7)" to title text since unread count is rendered as native [ N v ] pill badge
       const cleanTitle = (payload.title || "HostelCare").replace(/\s*\(\d+\)$/, "");
 
+      // Sanitize all custom data properties to strings as strictly required by Firebase Admin SDK
+      const sanitizedExtraData = {};
+      if (payload.data && typeof payload.data === "object") {
+        for (const [k, v] of Object.entries(payload.data)) {
+          if (v !== undefined && v !== null) {
+            sanitizedExtraData[k] = typeof v === "string" ? v : JSON.stringify(v);
+          }
+        }
+      }
+
       // Construct High Priority Android FCM payload designed to penetrate Android Deep Doze Mode
-      // IMPORTANT FOR CHAT: Android OS Google Play Services intercepts notifications if a top-level "notification"
+      // IMPORTANT FOR CHAT & CALLS: Android OS Google Play Services intercepts notifications if a top-level "notification"
       // object is present while app is backgrounded, bypassing our native HostelCareMessagingService!
-      // By sending DATA-ONLY payload for chat messages, Android OS wakes up HostelCareMessagingService.onMessageReceived()
-      // to render true WhatsApp NotificationCompat.MessagingStyle with dynamic [N v] pill badges and vertical stacking.
+      // By sending DATA-ONLY payload, Android OS wakes up HostelCareMessagingService.onMessageReceived()
+      // to render true WhatsApp CallStyle / MessagingStyle directly on lock screen & shade.
       const baseFcmPayload = {
-        ...(isChat
+        ...(isDataOnly
           ? {}
           : {
               notification: {
@@ -189,17 +202,17 @@ async function sendPushToSessions(sessions, payload) {
           picture: validImg || "",
           bigPicture: validImg || "",
           sentAt: new Date().toISOString(),
-          ...(payload.data || {}),
+          ...sanitizedExtraData,
           senderName: payload.data?.senderName || cleanTitle,
           latestMessage: payload.data?.latestMessage || payload.body || "",
           lines: payload.data?.lines || JSON.stringify([payload.body || ""]),
           unreadCount: String(payload.data?.unreadCount || payload.notificationCount || "1"),
-          type: isChat ? "chat_message" : (payload.data?.type || "general"),
+          type: isCallEvent ? dataType : (isChat ? "chat_message" : (dataType || "general")),
         },
         android: {
           priority: "high",
-          ttl: 7200, // 2-hour TTL to ensure delivery as soon as device surfaces
-          ...(isChat
+          ttl: isCallEvent ? 45000 : 7200, // Call alerts expire cleanly in 45s; general messages use 7200
+          ...(isDataOnly
             ? {}
             : {
                 notification: {
@@ -348,13 +361,17 @@ async function sendPushToSessions(sessions, payload) {
     } else {
       const webImg = (payload.imageUrl || payload.image || "").trim();
       const validWebImg = webImg.startsWith("http://") || webImg.startsWith("https://") ? webImg : undefined;
+      const isWebCall = payload.data?.type === "incoming_call";
       const pushPayload = JSON.stringify({
         title: payload.title || "HostelCare",
         body: payload.body || "",
         image: validWebImg,
         icon: "/hostelcare-logo.svg",
         badge: "/hostelcare-logo.svg",
+        tag: payload.tag || undefined,
+        requireInteraction: isWebCall,
         data: {
+          ...(payload.data || {}),
           route: payload.route || "/",
           imageUrl: validWebImg || "",
           image: validWebImg || "",

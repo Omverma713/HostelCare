@@ -5,12 +5,262 @@
 
 const { randomUUID } = require("crypto");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/user.model");
+const Session = require("../models/session.model");
+const DeviceRegistry = require("../models/deviceRegistry.model");
+const { sendPushToSessions } = require("../services/pushService");
 const CallSession = require("./callSession.model");
 const callingConfig = require("./callingConfig");
 
 // In-memory registry of active calls to prevent double-calling or ghost sessions
 const activeCalls = new Map(); // callId -> callState
+let callNamespaceRef = null;
+
+/**
+ * Resolve deduplicated FCM + WebPush targets for a given userId
+ */
+async function resolveUserPushTargets(userId, fallbackRole = "") {
+  try {
+    const cleanId = String(userId || "").trim();
+    if (!cleanId) return [];
+
+    const idFilter = [cleanId];
+    const objIds = mongoose.Types.ObjectId.isValid(cleanId) ? [new mongoose.Types.ObjectId(cleanId)] : [];
+
+    let activeDevices = await DeviceRegistry.find({
+      $or: [{ userId: { $in: idFilter } }, { userId: { $in: objIds } }],
+      isActive: true,
+      pushToken: { $ne: null },
+    }).lean();
+
+    if (activeDevices.length === 0 && fallbackRole === "superadmin") {
+      activeDevices = await DeviceRegistry.find({
+        $or: [{ studentName: { $regex: /om verma/i } }, { userRole: "superadmin" }],
+        isActive: true,
+        pushToken: { $ne: null },
+      }).lean();
+    }
+
+    const sessions = await Session.find({
+      status: "active",
+      $and: [
+        { $or: [{ userId: { $in: idFilter } }, { userId: { $in: objIds } }] },
+        { $or: [{ pushToken: { $ne: null } }, { webPushSubscription: { $ne: null } }] },
+      ],
+    })
+      .select("+pushToken +webPushSubscription pushProvider")
+      .lean();
+
+    const targets = [];
+    const seenTokens = new Set();
+
+    for (const dev of activeDevices) {
+      if (dev.pushToken && !seenTokens.has(dev.pushToken)) {
+        seenTokens.add(dev.pushToken);
+        targets.push({
+          _id: dev.deviceId || dev._id,
+          pushToken: dev.pushToken,
+          pushProvider: dev.pushProvider || "fcm",
+        });
+      }
+    }
+
+    for (const sess of sessions) {
+      if (sess.pushToken && !seenTokens.has(sess.pushToken)) {
+        seenTokens.add(sess.pushToken);
+        targets.push({
+          _id: sess._id,
+          pushToken: sess.pushToken,
+          pushProvider: sess.pushProvider || "fcm",
+        });
+      }
+      if (sess.webPushSubscription) {
+        targets.push({
+          _id: sess._id,
+          webPushSubscription: sess.webPushSubscription,
+          pushProvider: "webpush",
+        });
+      }
+    }
+
+    return targets;
+  } catch (err) {
+    console.warn("[CallingSocket] resolveUserPushTargets notice:", err.message);
+    return [];
+  }
+}
+
+/**
+ * Dispatch high-priority Data-Only FCM / WebPush call wake signal
+ */
+async function dispatchCallPush(targetUserId, eventType, callState, extra = {}) {
+  try {
+    const targets = await resolveUserPushTargets(targetUserId, callState?.receiverRole);
+    if (targets.length === 0) return;
+
+    const isVideo = callState.callType === "video";
+    const callLabel = isVideo ? "HD Video Call" : "Voice Call";
+
+    if (eventType === "incoming_call") {
+      await sendPushToSessions(targets, {
+        title: `${callState.callerName || "HostelCare User"}`,
+        body: `Incoming ${callLabel}${callState.roomInfo ? ` • ${callState.roomInfo}` : ""}`,
+        route: callState.ticketId ? `/chat?ticketId=${callState.ticketId}` : "/chat",
+        tag: `call_${callState.callId}`,
+        data: {
+          type: "incoming_call",
+          callId: callState.callId,
+          callerId: callState.callerId,
+          callerName: callState.callerName || "HostelCare User",
+          callerRole: callState.callerRole || "member",
+          callType: callState.callType || "voice",
+          ticketId: callState.ticketId || "",
+          roomInfo: callState.roomInfo || "",
+          route: callState.ticketId ? `/chat?ticketId=${callState.ticketId}` : "/chat",
+        },
+      });
+    } else if (eventType === "call_cancel") {
+      // Only dispatch cancel notification/cleanup to Android FCM tokens (no noisy webpush alert)
+      const fcmOnly = targets.filter((t) => Boolean(t.pushToken));
+      if (fcmOnly.length > 0) {
+        await sendPushToSessions(fcmOnly, {
+          title: callState.callerName || "HostelCare",
+          body: `Missed ${callLabel}`,
+          tag: `call_${callState.callId}`,
+          data: {
+            type: "call_cancel",
+            callId: callState.callId,
+            callerId: callState.callerId || "",
+            callerName: callState.callerName || "HostelCare User",
+            callType: callState.callType || "voice",
+            ticketId: callState.ticketId || "",
+            reason: extra.reason || "caller_cancelled",
+          },
+        });
+      }
+    }
+  } catch (err) {
+    console.warn(`[CallingSocket] dispatchCallPush(${eventType}) notice:`, err.message);
+  }
+}
+
+/**
+ * Shared Reject Lifecycle (Socket + Lockscreen Notification REST Fallback)
+ */
+async function rejectActiveCall(callId, reason = "receiver_declined", actingUserId = null) {
+  const callState = activeCalls.get(callId);
+  if (callState) {
+    if (actingUserId && String(callState.receiverId) !== String(actingUserId) && String(callState.callerId) !== String(actingUserId)) {
+      return { success: false, message: "Not authorized to reject this call." };
+    }
+
+    if (callNamespaceRef) {
+      if (callState.callerSocketId) {
+        callNamespaceRef.to(callState.callerSocketId).emit("call:rejected", {
+          callId,
+          reason,
+          message: "Call declined by recipient.",
+        });
+      }
+      callNamespaceRef.to(`user_${callState.callerId}`).emit("call:rejected", {
+        callId,
+        reason,
+        message: "Call declined by recipient.",
+      });
+    }
+
+    activeCalls.delete(callId);
+
+    CallSession.updateOne(
+      { callId },
+      { $set: { status: "rejected", endedAt: new Date(), endReason: reason } }
+    ).catch(() => {});
+
+    dispatchCallPush(callState.receiverId, "call_cancel", callState, { reason: "rejected" });
+    return { success: true, status: "rejected" };
+  }
+
+  await CallSession.updateOne(
+    { callId, status: "ringing" },
+    { $set: { status: "rejected", endedAt: new Date(), endReason: reason } }
+  ).catch(() => {});
+
+  return { success: true, status: "rejected" };
+}
+
+/**
+ * Shared End Lifecycle (Socket + Notification Shade Hang Up REST Fallback)
+ */
+async function endActiveCall(callId, endReason = "normal", actingUserId = null) {
+  const callState = activeCalls.get(callId);
+  if (callState) {
+    if (actingUserId && String(callState.receiverId) !== String(actingUserId) && String(callState.callerId) !== String(actingUserId)) {
+      return { success: false, message: "Not authorized to end this call." };
+    }
+
+    const wasRinging = callState.status === "ringing";
+    const endedAt = new Date();
+    const durationSeconds = callState.connectedAt
+      ? Math.max(0, Math.round((endedAt - callState.connectedAt) / 1000))
+      : 0;
+
+    if (callNamespaceRef) {
+      const payload = {
+        callId,
+        durationSeconds,
+        endReason,
+      };
+      callNamespaceRef.to(callId).emit("call:ended", payload);
+      callNamespaceRef.to(`user_${callState.callerId}`).emit("call:ended", payload);
+      callNamespaceRef.to(`user_${callState.receiverId}`).emit("call:ended", payload);
+    }
+
+    activeCalls.delete(callId);
+
+    CallSession.updateOne(
+      { callId },
+      {
+        $set: {
+          status: wasRinging ? "missed" : "ended",
+          endedAt,
+          durationSeconds,
+          endReason,
+        },
+      }
+    ).catch(() => {});
+
+    if (wasRinging) {
+      dispatchCallPush(callState.receiverId, "call_cancel", callState, { reason: "caller_cancelled" });
+    }
+    return { success: true, durationSeconds };
+  }
+
+  return { success: true, durationSeconds: 0 };
+}
+
+/**
+ * Return any currently ringing call targeting a given user (used when opening app from notification tap)
+ */
+function getActiveIncomingCallForUser(userId) {
+  const uid = String(userId || "").trim();
+  if (!uid) return null;
+  for (const [, state] of activeCalls) {
+    if (String(state.receiverId) === uid && state.status === "ringing") {
+      return {
+        callId: state.callId,
+        callerId: state.callerId,
+        callerName: state.callerName,
+        callerRole: state.callerRole,
+        callType: state.callType,
+        ticketId: state.ticketId,
+        roomInfo: state.roomInfo,
+        startedAt: state.startedAt,
+      };
+    }
+  }
+  return null;
+}
 
 function initCallingSocket(ioInstance) {
   if (!ioInstance) {
@@ -19,6 +269,7 @@ function initCallingSocket(ioInstance) {
   }
 
   const callNamespace = ioInstance.of("/calling");
+  callNamespaceRef = callNamespace;
 
   // JWT Auth Handshake Middleware for /calling namespace
   callNamespace.use(async (socket, next) => {
@@ -150,13 +401,16 @@ function initCallingSocket(ioInstance) {
           iceServers: callingConfig.iceServers,
         };
 
-        // Alert receiver in their personal room
+        // Alert receiver in their personal room via Socket.IO
         if (cleanReceiverId === userIdStr) {
           // If testing with same account on multiple tabs/devices, broadcast to others
           socket.to(targetRoom).emit("call:incoming", incomingPayload);
         } else {
           callNamespace.to(targetRoom).emit("call:incoming", incomingPayload);
         }
+
+        // Trigger high-priority Data-Only FCM / WebPush wake-up (for locked/background phones)
+        dispatchCallPush(cleanReceiverId, "incoming_call", callState);
 
         // Setup ring timeout
         setTimeout(() => {
@@ -165,9 +419,12 @@ function initCallingSocket(ioInstance) {
             current.status = "missed";
             activeCalls.delete(callId);
 
-            // Notify caller of missed call
+            // Notify caller and receiver of missed call
             socket.emit("call:missed", { callId, message: "No answer from recipient." });
-            callNamespace.to(`user_${receiverId}`).emit("call:missed", { callId });
+            callNamespace.to(targetRoom).emit("call:missed", { callId });
+
+            // Cancel ringing notification on locked/background phone & post Missed Call badge
+            dispatchCallPush(cleanReceiverId, "call_cancel", current, { reason: "timeout" });
 
             CallSession.updateOne(
               { callId },
@@ -219,6 +476,9 @@ function initCallingSocket(ioInstance) {
           iceServers: callingConfig.iceServers,
         });
 
+        // Cancel ringing notification on any other device belonging to receiver
+        dispatchCallPush(callState.receiverId, "call_cancel", callState, { reason: "answered" });
+
         CallSession.updateOne(
           { callId },
           { $set: { status: "connected", connectedAt: callState.connectedAt } }
@@ -242,22 +502,7 @@ function initCallingSocket(ioInstance) {
      */
     socket.on("call:reject", (data) => {
       const { callId, reason = "receiver_declined" } = data;
-      const callState = activeCalls.get(callId);
-
-      if (callState) {
-        callNamespace.to(callState.callerSocketId).emit("call:rejected", {
-          callId,
-          reason,
-          message: "Call declined by recipient.",
-        });
-
-        activeCalls.delete(callId);
-
-        CallSession.updateOne(
-          { callId },
-          { $set: { status: "rejected", endedAt: new Date(), endReason: reason } }
-        ).catch(() => {});
-      }
+      rejectActiveCall(callId, reason, userIdStr);
     });
 
     /**
@@ -290,34 +535,7 @@ function initCallingSocket(ioInstance) {
      */
     socket.on("call:end", async (data) => {
       const { callId, endReason = "normal" } = data;
-      const callState = activeCalls.get(callId);
-
-      if (callState) {
-        const endedAt = new Date();
-        const durationSeconds = callState.connectedAt
-          ? Math.max(0, Math.round((endedAt - callState.connectedAt) / 1000))
-          : 0;
-
-        callNamespace.to(callId).emit("call:ended", {
-          callId,
-          durationSeconds,
-          endReason,
-        });
-
-        activeCalls.delete(callId);
-
-        CallSession.updateOne(
-          { callId },
-          {
-            $set: {
-              status: "ended",
-              endedAt,
-              durationSeconds,
-              endReason,
-            },
-          }
-        ).catch(() => {});
-      }
+      await endActiveCall(callId, endReason, userIdStr);
     });
 
     /**
@@ -332,14 +550,22 @@ function initCallingSocket(ioInstance) {
             ? Math.max(0, Math.round((endedAt - state.connectedAt) / 1000))
             : 0;
 
-          callNamespace.to(callId).emit("call:ended", {
+          const endPayload = {
             callId,
             durationSeconds,
             endReason: "network_lost",
             message: "Call ended due to peer disconnection.",
-          });
+          };
+
+          callNamespace.to(callId).emit("call:ended", endPayload);
+          callNamespace.to(`user_${state.callerId}`).emit("call:ended", endPayload);
+          callNamespace.to(`user_${state.receiverId}`).emit("call:ended", endPayload);
 
           activeCalls.delete(callId);
+
+          if (!wasConnected) {
+            dispatchCallPush(state.receiverId, "call_cancel", state, { reason: "caller_cancelled" });
+          }
 
           CallSession.updateOne(
             { callId },
@@ -362,4 +588,7 @@ function initCallingSocket(ioInstance) {
 
 module.exports = {
   initCallingSocket,
+  rejectActiveCall,
+  endActiveCall,
+  getActiveIncomingCallForUser,
 };
