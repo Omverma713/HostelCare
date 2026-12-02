@@ -3853,6 +3853,327 @@ body.login-dark-theme .version-status-pill.is-ota-available {
   color: #FBBF24;
 }
 
+/* Plan 1 + Plan 2: Rocket Track, Just-Updated Sparkle & Dynamic Island Mini-Card */
+.version-island-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.version-status-pill.is-celebrating {
+  background: linear-gradient(135deg, #E9F3EA 0%, #FAF2DC 100%);
+  border-color: #3E6649;
+  color: #2D5037;
+  animation: hcOtaReadyPulse 2s ease-in-out infinite;
+}
+
+.version-pill-rocket-track {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 2px;
+  background: rgba(156, 91, 73, 0.16);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.version-pill-rocket-fly {
+  position: absolute;
+  top: -7px;
+  font-size: 9px;
+  line-height: 1;
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hcIslandPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.version-island-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(300px, calc(100vw - 32px));
+  background: #FFFFFF;
+  border: 1px solid #E6E0D5;
+  border-radius: 18px;
+  padding: 14px 15px;
+  box-shadow: 0 16px 38px rgba(45, 42, 38, 0.14);
+  z-index: 90;
+  animation: hcIslandPop 0.18s ease-out;
+}
+
+.version-island-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.version-island-ver {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.version-island-ver-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: #F9EBE6;
+  color: #9C5B49;
+  border: 1px solid rgba(156, 91, 73, 0.25);
+  white-space: nowrap;
+}
+
+.version-island-state-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: #242523;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.version-island-close {
+  border: none;
+  background: #F5F2EB;
+  color: #6B6C67;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.version-island-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 10px;
+  background: #FAF8F4;
+  border: 1px solid #ECE6DA;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+.island-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8A8B86;
+}
+
+.island-step-dot {
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #EAE5DB;
+  color: #6B6C67;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.island-step.active {
+  color: #9C5B49;
+}
+
+.island-step.active .island-step-dot {
+  background: #C07660;
+  color: #FFFFFF;
+}
+
+.island-step.done {
+  color: #2D5037;
+}
+
+.island-step.done .island-step-dot {
+  background: #3E6649;
+  color: #FFFFFF;
+}
+
+.island-step-line {
+  flex: 1;
+  height: 1.5px;
+  background: #E2DCD0;
+  min-width: 8px;
+}
+
+.version-island-track-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.version-island-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  background: #EFEAE0;
+  border-radius: 9999px;
+  overflow: visible;
+}
+
+.version-island-track-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #C07660 0%, #D97706 100%);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.version-island-rocket {
+  position: absolute;
+  top: -7px;
+  font-size: 14px;
+  line-height: 1;
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.version-island-pct {
+  font-size: 11px;
+  font-weight: 800;
+  color: #9C5B49;
+  min-width: 30px;
+  text-align: right;
+}
+
+.version-island-notes {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #646560;
+  margin: 0 0 11px;
+}
+
+.version-island-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.version-island-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid #E2D8C8;
+  background: #FAF5EC;
+  color: #9C5B49;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.version-island-btn.primary {
+  background: #C07660;
+  border-color: #C07660;
+  color: #FFFFFF;
+}
+
+.version-island-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+html.dark-theme .version-status-pill.is-celebrating,
+body.login-dark-theme .version-status-pill.is-celebrating {
+  background: linear-gradient(135deg, rgba(62, 102, 73, 0.32) 0%, rgba(217, 119, 6, 0.2) 100%);
+  border-color: #6FAF7C;
+  color: #BFE0C5;
+}
+
+html.dark-theme .version-island-popover,
+body.login-dark-theme .version-island-popover {
+  background: #231E1A;
+  border-color: #3A3129;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+html.dark-theme .version-island-state-lbl,
+body.login-dark-theme .version-island-state-lbl {
+  color: #FAF7F2;
+}
+
+html.dark-theme .version-island-ver-badge,
+body.login-dark-theme .version-island-ver-badge {
+  background: rgba(216, 139, 116, 0.16);
+  color: #F4C3B4;
+  border-color: rgba(216, 139, 116, 0.35);
+}
+
+html.dark-theme .version-island-close,
+body.login-dark-theme .version-island-close {
+  background: #2F2822;
+  color: #C8B9A6;
+}
+
+html.dark-theme .version-island-steps,
+body.login-dark-theme .version-island-steps {
+  background: #1B1714;
+  border-color: #332B24;
+}
+
+html.dark-theme .island-step-dot,
+body.login-dark-theme .island-step-dot {
+  background: #332B24;
+  color: #C8B9A6;
+}
+
+html.dark-theme .island-step-line,
+body.login-dark-theme .version-island-steps .island-step-line {
+  background: #383028;
+}
+
+html.dark-theme .version-island-track,
+body.login-dark-theme .version-island-track {
+  background: #332B24;
+}
+
+html.dark-theme .version-island-notes,
+body.login-dark-theme .version-island-notes {
+  color: #C8B9A6;
+}
+
+html.dark-theme .version-island-btn,
+body.login-dark-theme .version-island-btn {
+  background: rgba(216, 139, 116, 0.14);
+  border-color: rgba(216, 139, 116, 0.35);
+  color: #F4C3B4;
+}
+
+html.dark-theme .version-island-btn.primary,
+body.login-dark-theme .version-island-btn.primary {
+  background: #C07660;
+  border-color: #C07660;
+  color: #FFFFFF;
+}
+
 .tactile-rating-widget {
   display: flex;
   align-items: center;

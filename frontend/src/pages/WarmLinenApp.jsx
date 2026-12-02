@@ -33,7 +33,42 @@ export default function WarmLinenApp({ embedded = false, initialTab }) {
   const [currentVersion, setCurrentVersion] = useState(() => appUpdateService.getDisplayVersion());
   const [otaStatus, setOtaStatus] = useState(() => appUpdateService.getState().otaStatus || 'idle');
   const [otaProgress, setOtaProgress] = useState(() => appUpdateService.getState().otaProgress || 0);
+  const [otaVersion, setOtaVersion] = useState(() => appUpdateService.getState().otaVersion || '');
+  const [otaReleaseNotes, setOtaReleaseNotes] = useState(() => appUpdateService.getState().releaseNotes || '');
   const [requiresNativeApk, setRequiresNativeApk] = useState(() => Boolean(appUpdateService.getState().requiresNativeApk));
+  const [showVersionIsland, setShowVersionIsland] = useState(false);
+  const [justUpdatedVersion, setJustUpdatedVersion] = useState('');
+  const versionIslandRef = React.useRef(null);
+
+  useEffect(() => {
+    try {
+      const prevSeen = localStorage.getItem('hostelcare_last_seen_version');
+      if (prevSeen && prevSeen !== currentVersion) {
+        setJustUpdatedVersion(currentVersion);
+        const timer = setTimeout(() => setJustUpdatedVersion(''), 12000);
+        localStorage.setItem('hostelcare_last_seen_version', currentVersion);
+        return () => clearTimeout(timer);
+      }
+      localStorage.setItem('hostelcare_last_seen_version', currentVersion);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [currentVersion]);
+
+  useEffect(() => {
+    if (!showVersionIsland) return;
+    const handleOutside = (e) => {
+      if (versionIslandRef.current && !versionIslandRef.current.contains(e.target)) {
+        setShowVersionIsland(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [showVersionIsland]);
 
   useEffect(() => {
     const unsub = appUpdateService.addListener((state) => {
@@ -42,6 +77,8 @@ export default function WarmLinenApp({ embedded = false, initialTab }) {
       setCurrentVersion(appUpdateService.getDisplayVersion());
       setOtaStatus(state.otaStatus || 'idle');
       setOtaProgress(typeof state.otaProgress === 'number' ? state.otaProgress : 0);
+      setOtaVersion(state.otaVersion || '');
+      setOtaReleaseNotes(state.releaseNotes || '');
       setRequiresNativeApk(Boolean(state.requiresNativeApk));
     });
     return unsub;
@@ -700,12 +737,18 @@ const handleSendMessage = (e) => {
                   {(() => {
                     const isOtaDownloading = otaStatus === 'downloading';
                     const isOtaReady = otaStatus === 'ready' || otaStatus === 'applied';
+                    const isJustUpdated = Boolean(justUpdatedVersion) && !isOtaDownloading && !isOtaReady && !updateAvailable;
                     const clampedPct = Math.max(8, Math.min(100, Math.round(otaProgress || 0)));
                     const ringOffset = 34 - (34 * clampedPct) / 100;
+                    const stepDownloadActive = isOtaDownloading || isOtaReady;
+                    const stepVerifyActive = (isOtaDownloading && clampedPct >= 75) || isOtaReady;
+                    const stepReadyActive = isOtaReady;
                     const pillStateClass = isOtaDownloading
                       ? 'is-downloading'
                       : isOtaReady
                       ? 'is-ready'
+                      : isJustUpdated
+                      ? 'is-celebrating'
                       : updateAvailable
                       ? (requiresNativeApk ? 'is-apk-available' : 'is-ota-available')
                       : checkingUpdate
@@ -713,60 +756,181 @@ const handleSendMessage = (e) => {
                       : 'is-idle';
 
                     return (
-                      <button
-                        type="button"
-                        onClick={handleCheckUpdate}
-                        title={
-                          isOtaDownloading
-                            ? `Downloading OTA update (${clampedPct}%)`
-                            : isOtaReady
-                            ? 'Update ready — tap to apply'
-                            : 'Click to check for app updates'
-                        }
-                        className={`version-status-pill ${pillStateClass}`}
-                      >
-                        {isOtaDownloading && (
-                          <>
-                            <span
-                              className="version-pill-fill"
-                              style={{ width: `${clampedPct}%` }}
-                              aria-hidden="true"
-                            />
-                            <span className="version-pill-shimmer" aria-hidden="true" />
-                          </>
-                        )}
-                        <span className="version-pill-content">
-                          {isOtaDownloading ? (
+                      <div className="version-island-anchor" ref={versionIslandRef}>
+                        <button
+                          type="button"
+                          onClick={() => setShowVersionIsland((prev) => !prev)}
+                          aria-expanded={showVersionIsland}
+                          title={
+                            isOtaDownloading
+                              ? `Downloading OTA update (${clampedPct}%) — tap for details`
+                              : isOtaReady
+                              ? 'Update ready — tap to apply'
+                              : 'Tap to view version & update tracker'
+                          }
+                          className={`version-status-pill ${pillStateClass} ${showVersionIsland ? 'is-open' : ''}`}
+                        >
+                          {isOtaDownloading && (
                             <>
-                              <svg className="version-pill-ring" viewBox="0 0 14 14" aria-hidden="true">
-                                <circle className="ring-track" cx="7" cy="7" r="5.4" />
-                                <circle
-                                  className="ring-progress"
-                                  cx="7"
-                                  cy="7"
-                                  r="5.4"
-                                  style={{ strokeDashoffset: ringOffset }}
-                                />
-                              </svg>
-                              <span>Updating {clampedPct}%</span>
+                              <span
+                                className="version-pill-fill"
+                                style={{ width: `${clampedPct}%` }}
+                                aria-hidden="true"
+                              />
+                              <span className="version-pill-shimmer" aria-hidden="true" />
+                              <span className="version-pill-rocket-track" aria-hidden="true">
+                                <span
+                                  className="version-pill-rocket-fly"
+                                  style={{ left: `calc(${clampedPct}% - 10px)` }}
+                                >
+                                  🚀
+                                </span>
+                              </span>
                             </>
-                          ) : isOtaReady ? (
-                            <>
-                              <span className="version-pill-dot-ready" aria-hidden="true">✓</span>
-                              <span>Ready • Tap</span>
-                            </>
-                          ) : checkingUpdate ? (
-                            <>
-                              <span className="version-pill-spin" aria-hidden="true">↻</span>
-                              <span>Checking...</span>
-                            </>
-                          ) : updateAvailable ? (
-                            <span>⚡ v{latestVersion}</span>
-                          ) : (
-                            <span>v{currentVersion} 🚀</span>
                           )}
-                        </span>
-                      </button>
+                          <span className="version-pill-content">
+                            {isOtaDownloading ? (
+                              <>
+                                <svg className="version-pill-ring" viewBox="0 0 14 14" aria-hidden="true">
+                                  <circle className="ring-track" cx="7" cy="7" r="5.4" />
+                                  <circle
+                                    className="ring-progress"
+                                    cx="7"
+                                    cy="7"
+                                    r="5.4"
+                                    style={{ strokeDashoffset: ringOffset }}
+                                  />
+                                </svg>
+                                <span>Updating {clampedPct}%</span>
+                              </>
+                            ) : isOtaReady ? (
+                              <>
+                                <span className="version-pill-dot-ready" aria-hidden="true">✓</span>
+                                <span>Ready • Tap</span>
+                              </>
+                            ) : isJustUpdated ? (
+                              <>
+                                <span aria-hidden="true">✨</span>
+                                <span>Updated • v{currentVersion}</span>
+                              </>
+                            ) : checkingUpdate ? (
+                              <>
+                                <span className="version-pill-spin" aria-hidden="true">↻</span>
+                                <span>Checking...</span>
+                              </>
+                            ) : updateAvailable ? (
+                              <span>⚡ v{latestVersion}</span>
+                            ) : (
+                              <span>v{currentVersion} 🚀</span>
+                            )}
+                          </span>
+                        </button>
+
+                        {showVersionIsland && (
+                          <div className="version-island-popover" role="dialog" aria-label="App Update Status">
+                            <div className="version-island-top">
+                              <div className="version-island-ver">
+                                <span className="version-island-ver-badge">v{currentVersion}</span>
+                                <span className="version-island-state-lbl">
+                                  {isOtaDownloading
+                                    ? `Downloading v${otaVersion || latestVersion || 'OTA'}`
+                                    : isOtaReady
+                                    ? 'Verified & Ready to Apply'
+                                    : isJustUpdated
+                                    ? '✨ Just Updated!'
+                                    : updateAvailable
+                                    ? `Update v${latestVersion} Available`
+                                    : 'Up to date • Live OTA'}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="version-island-close"
+                                onClick={() => setShowVersionIsland(false)}
+                                aria-label="Close update card"
+                              >
+                                ✕
+                              </button>
+                            </div>
+
+                            {/* 3-Step Live Tracker + Rocket Progress Track */}
+                            <div className="version-island-steps">
+                              <div className={`island-step ${stepDownloadActive ? (isOtaDownloading && !stepVerifyActive ? 'active' : 'done') : ''}`}>
+                                <span className="island-step-dot">{stepDownloadActive && !isOtaDownloading ? '✓' : '1'}</span>
+                                <span>Download</span>
+                              </div>
+                              <span className="island-step-line" />
+                              <div className={`island-step ${stepVerifyActive ? (isOtaReady ? 'done' : 'active') : ''}`}>
+                                <span className="island-step-dot">{isOtaReady ? '✓' : '🔒'}</span>
+                                <span>SHA-256</span>
+                              </div>
+                              <span className="island-step-line" />
+                              <div className={`island-step ${stepReadyActive ? 'done' : ''}`}>
+                                <span className="island-step-dot">{stepReadyActive ? '✓' : '3'}</span>
+                                <span>Ready</span>
+                              </div>
+                            </div>
+
+                            {isOtaDownloading && (
+                              <div className="version-island-track-wrap">
+                                <div className="version-island-track">
+                                  <div className="version-island-track-fill" style={{ width: `${clampedPct}%` }} />
+                                  <span
+                                    className="version-island-rocket"
+                                    style={{ left: `calc(${clampedPct}% - 10px)` }}
+                                    aria-hidden="true"
+                                  >
+                                    🚀
+                                  </span>
+                                </div>
+                                <span className="version-island-pct">{clampedPct}%</span>
+                              </div>
+                            )}
+
+                            <p className="version-island-notes">
+                              {otaReleaseNotes
+                                ? otaReleaseNotes.split('\n')[0]
+                                : 'Interactive Mess cards, live OTA rocket tracker & smooth In-App updates.'}
+                            </p>
+
+                            <div className="version-island-actions">
+                              {isOtaReady ? (
+                                <button
+                                  type="button"
+                                  className="version-island-btn primary"
+                                  onClick={() => {
+                                    setShowVersionIsland(false);
+                                    handleCheckUpdate();
+                                  }}
+                                >
+                                  <span>↻ Reload & Apply Now</span>
+                                </button>
+                              ) : updateAvailable && requiresNativeApk ? (
+                                <button
+                                  type="button"
+                                  className="version-island-btn primary"
+                                  onClick={() => {
+                                    setShowVersionIsland(false);
+                                    appUpdateService.checkForUpdates({ manual: true });
+                                  }}
+                                >
+                                  <span>⚡ Download APK v{latestVersion}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="version-island-btn"
+                                  disabled={checkingUpdate || isOtaDownloading}
+                                  onClick={handleCheckUpdate}
+                                >
+                                  <span className={checkingUpdate ? 'version-pill-spin' : ''}>↻</span>
+                                  <span>{checkingUpdate ? 'Checking...' : isOtaDownloading ? `Updating ${clampedPct}%` : 'Check for Updates'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     );
                   })()}
                 </div>
