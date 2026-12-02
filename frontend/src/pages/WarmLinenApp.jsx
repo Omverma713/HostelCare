@@ -128,6 +128,52 @@ export default function WarmLinenApp({ embedded = false, initialTab }) {
     return (item && typeof item === 'object' ? item.key : item) || 'monday';
   });
   const [messViewFilter, setMessViewFilter] = useState('all'); // 'all' | 'upcoming'
+  const [pickedMealOptions, setPickedMealOptions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hostelcare_mess_picks');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [spotlightPlatePicks, setSpotlightPlatePicks] = useState({});
+
+  const toggleMealOptionPick = (dayKey, slotKey, optionName) => {
+    const pickKey = `${dayKey}:${slotKey}`;
+    setPickedMealOptions((prev) => {
+      const next = {
+        ...prev,
+        [pickKey]: prev[pickKey] === optionName ? '' : optionName,
+      };
+      try {
+        localStorage.setItem('hostelcare_mess_picks', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const toggleSpotlightPlateItem = (dishName) => {
+    setSpotlightPlatePicks((prev) => ({
+      ...prev,
+      [dishName]: !prev[dishName],
+    }));
+  };
+
+  const getMessOptionIcon = (opt) => {
+    const lowerName = (opt?.name || '').toLowerCase();
+    if (lowerName.includes('banana')) return '🍌';
+    if (lowerName.includes('apple')) return '🍎';
+    if (lowerName.includes('egg')) return '🥚';
+    if (lowerName.includes('fish')) return '🐟';
+    if (opt?.type === 'nonveg' || lowerName.includes('chicken') || lowerName.includes('mutton')) return '🍗';
+    if (opt?.type === 'egg') return '🥚';
+    if (lowerName.includes('paneer')) return '🧀';
+    if (lowerName.includes('milk') || lowerName.includes('curd') || lowerName.includes('lassi')) return '🥛';
+    if (lowerName.includes('sweet') || lowerName.includes('gulab') || lowerName.includes('kheer')) return '🍮';
+    return '🥗';
+  };
 
   useEffect(() => {
     if (urlTab) {
@@ -1059,41 +1105,87 @@ const handleSendMessage = (e) => {
                   const spotlightMain = prioritized[0] || 'Gourmet Campus Special';
                   const spotlightAccompaniments = prioritized.slice(1);
 
+                  const pickedSpotlightCount = spotlightAccompaniments.filter((dish) => spotlightPlatePicks[dish]).length;
+                  const spotlightStatusText = isLive
+                    ? `Serving Now${activeSlot?.countdownText ? ` • ${activeSlot.countdownText}` : ''}`
+                    : isUpcoming
+                    ? `Starts in ${nextSlot?.countdownText || 'soon'}`
+                    : 'Scheduled';
+
                   return (
-                    <div className="tactile-spotlight-card">
+                    <div className="tactile-spotlight-card tactile-spotlight-mess">
                       <div className="tactile-spotlight-header">
-                        <span className="tactile-spotlight-meal-tag">
-                          <span>{spotlightIcon}</span>
-                          <span>
-                            {isLive ? 'Serving Now: ' : isUpcoming ? 'Upcoming Next: ' : ''}
-                            {spotlightName} Spotlight • {dayData.label || selectedDay.toUpperCase()}
+                        <div className="tactile-spotlight-title-group">
+                          <span className="tactile-spotlight-icon-box" aria-hidden="true">
+                            {spotlightIcon}
                           </span>
-                        </span>
-                        <span 
-                          className="tactile-live-badge"
-                          style={
-                            isUpcoming ? { background: 'rgba(217, 119, 6, 0.15)', borderColor: 'rgba(217, 119, 6, 0.35)', color: '#D97706' } : undefined
-                          }
-                        >
-                          <span 
-                            className="tactile-pulse-dot" 
-                            style={isUpcoming ? { background: '#F59E0B', boxShadow: '0 0 8px rgba(245, 158, 11, 0.6)' } : undefined}
-                          />
-                          <span>{badgeText}</span>
-                        </span>
+                          <div className="tactile-spotlight-heading-stack">
+                            <span className="tactile-spotlight-eyebrow">
+                              {isLive ? 'Serving Now' : isUpcoming ? 'Upcoming Next' : 'Featured Slot'} • {dayData.label || selectedDay.toUpperCase()}
+                            </span>
+                            <span className="tactile-spotlight-meal-tag">
+                              {spotlightName} Spotlight
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="tactile-spotlight-badges">
+                          <span
+                            className={`tactile-live-badge ${isUpcoming ? 'is-upcoming' : isLive ? 'is-live' : 'is-scheduled'}`}
+                          >
+                            <span className="tactile-pulse-dot" />
+                            <span>{spotlightStatusText}</span>
+                          </span>
+                          <span className="tactile-timing-subpill">
+                            🕒 {spotlightMeal?.timing || '07:00 AM – 09:15 AM'}
+                          </span>
+                        </div>
                       </div>
 
                       <h3 className="tactile-dish-headline">{spotlightMain}</h3>
 
                       {spotlightAccompaniments.length > 0 && (
-                        <div className="tactile-pills-row">
-                          {spotlightAccompaniments.map((dish, dIdx) => (
-                            <span key={dIdx} className="tactile-dish-pill">
-                              <span>•</span> {dish}
-                            </span>
-                          ))}
+                        <div className="tactile-pills-row is-interactive">
+                          {spotlightAccompaniments.map((dish, dIdx) => {
+                            const isPicked = Boolean(spotlightPlatePicks[dish]);
+                            return (
+                              <button
+                                key={dIdx}
+                                type="button"
+                                onClick={() => toggleSpotlightPlateItem(dish)}
+                                className={`tactile-dish-pill interactive ${isPicked ? 'picked' : ''}`}
+                                aria-pressed={isPicked}
+                              >
+                                <span className="tactile-pill-marker">{isPicked ? '✓' : '•'}</span>
+                                <span>{dish}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
+
+                      <div className="tactile-spotlight-actions-bar">
+                        <span className="tactile-plate-hint">
+                          {pickedSpotlightCount > 0
+                            ? `🍽️ ${pickedSpotlightCount} side${pickedSpotlightCount > 1 ? 's' : ''} added to your plate`
+                            : 'Tap items above to mark your plate'}
+                        </span>
+                        <button
+                          type="button"
+                          className="tactile-jump-btn"
+                          onClick={() => {
+                            const target = document.getElementById(`meal-slot-${spotlightSlotKey}`);
+                            if (target) {
+                              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            } else {
+                              setMessViewFilter((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'));
+                            }
+                          }}
+                        >
+                          <span>View {spotlightName} Card</span>
+                          <span aria-hidden="true">↓</span>
+                        </button>
+                      </div>
                     </div>
                   );
                 })()}
@@ -1143,20 +1235,20 @@ const handleSendMessage = (e) => {
                     if (isViewingToday) {
                       if (isCardActive) {
                         statusBadge = (
-                          <span className="dining-timing-chip live" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <span>● LIVE NOW</span>
-                            {activeSlot?.countdownText && <span style={{ opacity: 0.9, fontSize: 10 }}>({activeSlot.countdownText})</span>}
+                          <span className="dining-timing-chip live">
+                            <span>● LIVE</span>
+                            {activeSlot?.countdownText && <span className="dining-chip-time">• {activeSlot.countdownText}</span>}
                           </span>
                         );
                       } else if (isCardImmediateNext) {
                         statusBadge = (
-                          <span className="dining-timing-chip upcoming" style={{ background: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <span>⏳ UPCOMING NEXT</span>
-                            {nextSlot?.countdownText && <span style={{ fontSize: 10 }}>({nextSlot.countdownText})</span>}
+                          <span className="dining-timing-chip upcoming next-up">
+                            <span>⏳ Next</span>
+                            {nextSlot?.countdownText && <span className="dining-chip-time">• {nextSlot.countdownText}</span>}
                           </span>
                         );
                       } else if (currentMins > endMins) {
-                        statusBadge = <span className="dining-timing-chip finished">Finished</span>;
+                        statusBadge = <span className="dining-timing-chip finished">✓ Finished</span>;
                       } else {
                         statusBadge = <span className="dining-timing-chip upcoming">Upcoming</span>;
                       }
@@ -1167,11 +1259,13 @@ const handleSendMessage = (e) => {
                     const dishes = prioritizeMealDishes(slot);
                     const mainDish = dishes[0] || name;
                     const otherItems = dishes.slice(1).join(', ');
+                    const pickedOptionName = pickedMealOptions[`${selectedDay}:${key}`] || '';
 
                     return (
-                      <div 
-                        key={key} 
-                        className={`meal-slot-card ${isViewingToday && currentMins >= startMins && currentMins <= endMins ? 'live-slot' : ''}`}
+                      <div
+                        id={`meal-slot-${key}`}
+                        key={key}
+                        className={`meal-slot-card ${isCardActive ? 'live-slot' : isCardImmediateNext ? 'next-slot' : ''}`}
                       >
                         <div>
                           <div className="meal-card-header">
@@ -1181,7 +1275,7 @@ const handleSendMessage = (e) => {
                             </span>
                             {statusBadge}
                           </div>
-                          <div className="meal-slot-timing">{slot?.timing || defaultTime}</div>
+                          <div className="meal-slot-timing">🕒 {slot?.timing || defaultTime}</div>
 
                           <h3 className="meal-slot-dish">
                             {mainDish}
@@ -1193,33 +1287,41 @@ const handleSendMessage = (e) => {
                             </p>
                           )}
 
-                          {/* Non-Veg & Veg Dietary Options / Choices */}
+                          {/* Non-Veg & Veg Dietary Options / Interactive Choices */}
                           {slot?.options && slot.options.length > 0 && (
-                            <div style={{ marginTop: 10, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div className="meal-slot-options-list">
                               <div className="meal-slot-options-heading">
                                 <span>⚡</span>
-                                <span>Choice / Special Option:</span>
+                                <span>Choice / Special Option</span>
+                                <span className="meal-options-tap-hint">• Tap to pick</span>
                               </div>
                               {slot.options.map((opt, idx) => {
                                 const isNonVeg = opt.type === 'nonveg' || opt.type === 'egg';
-                                const icon = opt.type === 'nonveg' ? '🍗' : (opt.type === 'egg' ? '🥚' : '🥦');
+                                const optionIcon = getMessOptionIcon(opt);
+                                const isSelected = pickedOptionName === opt.name;
                                 return (
-                                  <div 
+                                  <button
                                     key={idx}
-                                    className={`dining-choice-row ${isNonVeg ? 'choice-nonveg' : 'choice-veg'}`}
+                                    type="button"
+                                    onClick={() => toggleMealOptionPick(selectedDay, key, opt.name)}
+                                    className={`dining-choice-row interactive ${isNonVeg ? 'choice-nonveg' : 'choice-veg'} ${isSelected ? 'selected' : ''}`}
+                                    aria-pressed={isSelected}
                                   >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <span style={{ fontSize: 13 }}>{icon}</span>
+                                    <div className="choice-left">
+                                      <span className="choice-icon">{optionIcon}</span>
                                       <span className="choice-name">
                                         {opt.name}
                                       </span>
                                     </div>
-                                    {opt.portion && (
-                                      <span className="choice-portion-pill">
-                                        {opt.portion}
-                                      </span>
-                                    )}
-                                  </div>
+                                    <div className="choice-right">
+                                      {isSelected && <span className="choice-picked-tag">✓ Picked</span>}
+                                      {opt.portion && (
+                                        <span className="choice-portion-pill">
+                                          {opt.portion}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </button>
                                 );
                               })}
                             </div>
