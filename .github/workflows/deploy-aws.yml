@@ -99,12 +99,18 @@ jobs:
           git reset --hard origin/main
           sudo mkdir -p /var/www/hostelcare-web/ota-bundles
           sudo cp -u /home/ubuntu/hostelcare/public/ota-bundles/*.zip /var/www/hostelcare-web/ota-bundles/ 2>/dev/null || true
+          sudo rm -f /home/ubuntu/hostelcare/public/ota-bundles/*.zip || true
+          ls -t /var/www/hostelcare-web/ota-bundles/*.zip 2>/dev/null | tail -n +3 | xargs -r sudo rm -f || true
           echo ">>> 3. Stopping existing container..."
           sudo docker compose down --remove-orphans || true
-          echo ">>> 4. Pruning unused docker resources and build cache..."
-          sudo docker system prune -af || true
+          echo ">>> 4. Pruning unused docker resources, caches, and logs..."
+          sudo docker system prune -af --volumes || true
           sudo docker builder prune -af || true
           sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+          sudo journalctl --vacuum-size=30M 2>/dev/null || true
+          sudo apt-get clean 2>/dev/null || true
+          rm -rf /home/ubuntu/.npm/_cacache /tmp/npm-* 2>/dev/null || true
+          df -h /
           echo ">>> 5. Verifying .env configuration..."
           touch .env
           echo ">>> 6. Rebuilding and restarting Docker container..."
