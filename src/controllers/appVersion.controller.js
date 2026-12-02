@@ -174,6 +174,12 @@ const getAppVersionStatus = async (req, res) => {
         releaseNotes: pilotConfig.releaseNotes || appVersionConfig.releaseNotes || "",
         releaseMedia: pilotConfig.releaseMedia || appVersionConfig.releaseMedia || [],
         apkSha256: pilotConfig.apkSha256 || appVersionConfig.apkSha256 || "",
+        ota: {
+          enabled: false,
+          available: false,
+          requiresNativeApk: hasNewer,
+          forceUpdate: isForced,
+        },
         checkedAt: new Date().toISOString(),
       });
     }
