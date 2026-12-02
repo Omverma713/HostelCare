@@ -3899,17 +3899,28 @@ body.login-dark-theme .version-status-pill.is-ota-available {
   }
 }
 
+.version-island-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(20, 16, 13, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 78px 16px 16px;
+}
+
 .version-island-popover {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: min(300px, calc(100vw - 32px));
+  position: relative;
+  width: min(350px, 100%);
   background: #FFFFFF;
   border: 1px solid #E6E0D5;
-  border-radius: 18px;
-  padding: 14px 15px;
-  box-shadow: 0 16px 38px rgba(45, 42, 38, 0.14);
-  z-index: 90;
+  border-radius: 20px;
+  padding: 16px 17px;
+  box-shadow: 0 22px 48px rgba(24, 18, 14, 0.24);
+  z-index: 10000;
   animation: hcIslandPop 0.18s ease-out;
 }
 
