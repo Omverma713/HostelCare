@@ -763,13 +763,12 @@ async function testChatPush(req, res) {
 
     const chatRoute = ticketId ? `/chat?ticketId=${ticketId}` : "/chat";
 
-    // Progressive WhatsApp Multi-line Demonstration Sequence (matches Gayatri screenshot)
+    // Progressive WhatsApp Multi-line Demonstration Sequence
     const sampleSequence = [
-      "Hojaygaaaa",
-      "Ywrrrr",
-      "Dw",
-      "Chill rhooo",
-      "😉 ☝️",
+      "Hello! Your support ticket has been received.",
+      "Our hostel desk team is checking the details.",
+      "Update: Maintenance request has been assigned.",
+      "Everything is set — let us know if you need more help!",
     ];
 
     const ChatTicket = require("../models/chatTicket.model");
@@ -795,7 +794,7 @@ async function testChatPush(req, res) {
     const notifBody = stackLines.join("\n");
     const latestMessage = stackLines[stackLines.length - 1] || "New message";
     const stableTag = `chat_${ticketId || "test_alert"}`;
-    const titleWithCount = "💬 Gayatri · Support";
+    const titleWithCount = "💬 HostelCare Support";
 
     const report = await sendPushToSessions(
       devices.map((d) => ({
@@ -814,7 +813,7 @@ async function testChatPush(req, res) {
         data: {
           type: "chat_message",
           ticketId: ticketId || "TEST",
-          senderName: "Gayatri",
+          senderName: "HostelCare Support",
           route: chatRoute,
           previewText: latestMessage,
           latestMessage: latestMessage,
