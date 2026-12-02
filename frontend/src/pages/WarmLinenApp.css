@@ -4175,6 +4175,97 @@ body.login-dark-theme .version-island-btn.primary {
   color: #FFFFFF;
 }
 
+/* Option 3: Apple Live Activity Equalizer Bars + Sloshing Curved Liquid Wave */
+@keyframes hcEqBounce {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes hcWaveSlosh {
+  0%, 100% {
+    transform: translateY(-2px) scaleY(1);
+  }
+  50% {
+    transform: translateY(2px) scaleY(1.06);
+  }
+}
+
+.version-eq-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.version-eq-bars .eq-bar {
+  width: 2px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #9C5B49;
+  transform-origin: center bottom;
+  animation: hcEqBounce 0.85s ease-in-out infinite;
+}
+
+.version-eq-bars .eq-bar:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.version-eq-bars .eq-bar:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.version-eq-bars .eq-bar:nth-child(4) {
+  animation-delay: 0.48s;
+}
+
+.version-pill-wave-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.version-pill-wave-body {
+  flex: 1;
+  background: linear-gradient(90deg, rgba(192, 118, 96, 0.22) 0%, rgba(192, 118, 96, 0.36) 100%);
+}
+
+.version-pill-wave-crest {
+  width: 12px;
+  height: 130%;
+  margin-left: -1px;
+  fill: rgba(192, 118, 96, 0.36);
+  animation: hcWaveSlosh 1.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+html.dark-theme .version-eq-bars .eq-bar,
+body.login-dark-theme .version-eq-bars .eq-bar {
+  background: #F4C3B4;
+}
+
+html.dark-theme .version-pill-wave-body,
+body.login-dark-theme .version-pill-wave-body {
+  background: linear-gradient(90deg, rgba(216, 139, 116, 0.24) 0%, rgba(216, 139, 116, 0.44) 100%);
+}
+
+html.dark-theme .version-pill-wave-crest,
+body.login-dark-theme .version-pill-wave-crest {
+  fill: rgba(216, 139, 116, 0.44);
+}
+
 .tactile-rating-widget {
   display: flex;
   align-items: center;

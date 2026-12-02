@@ -739,7 +739,6 @@ const handleSendMessage = (e) => {
                     const isOtaReady = otaStatus === 'ready' || otaStatus === 'applied';
                     const isJustUpdated = Boolean(justUpdatedVersion) && !isOtaDownloading && !isOtaReady && !updateAvailable;
                     const clampedPct = Math.max(8, Math.min(100, Math.round(otaProgress || 0)));
-                    const ringOffset = 34 - (34 * clampedPct) / 100;
                     const stepDownloadActive = isOtaDownloading || isOtaReady;
                     const stepVerifyActive = (isOtaDownloading && clampedPct >= 75) || isOtaReady;
                     const stepReadyActive = isOtaReady;
@@ -773,34 +772,27 @@ const handleSendMessage = (e) => {
                           {isOtaDownloading && (
                             <>
                               <span
-                                className="version-pill-fill"
+                                className="version-pill-wave-wrap"
                                 style={{ width: `${clampedPct}%` }}
                                 aria-hidden="true"
-                              />
-                              <span className="version-pill-shimmer" aria-hidden="true" />
-                              <span className="version-pill-rocket-track" aria-hidden="true">
-                                <span
-                                  className="version-pill-rocket-fly"
-                                  style={{ left: `calc(${clampedPct}% - 10px)` }}
-                                >
-                                  🚀
-                                </span>
+                              >
+                                <span className="version-pill-wave-body" />
+                                <svg className="version-pill-wave-crest" viewBox="0 0 18 32" preserveAspectRatio="none">
+                                  <path d="M0,0 Q14,8 5,16 T0,32 L0,32 L0,0 Z" />
+                                </svg>
                               </span>
+                              <span className="version-pill-shimmer" aria-hidden="true" />
                             </>
                           )}
                           <span className="version-pill-content">
                             {isOtaDownloading ? (
                               <>
-                                <svg className="version-pill-ring" viewBox="0 0 14 14" aria-hidden="true">
-                                  <circle className="ring-track" cx="7" cy="7" r="5.4" />
-                                  <circle
-                                    className="ring-progress"
-                                    cx="7"
-                                    cy="7"
-                                    r="5.4"
-                                    style={{ strokeDashoffset: ringOffset }}
-                                  />
-                                </svg>
+                                <span className="version-eq-bars" aria-hidden="true">
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                </span>
                                 <span>Updating {clampedPct}%</span>
                               </>
                             ) : isOtaReady ? (
@@ -815,7 +807,12 @@ const handleSendMessage = (e) => {
                               </>
                             ) : checkingUpdate ? (
                               <>
-                                <span className="version-pill-spin" aria-hidden="true">↻</span>
+                                <span className="version-eq-bars" aria-hidden="true">
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                  <span className="eq-bar" />
+                                </span>
                                 <span>Checking...</span>
                               </>
                             ) : updateAvailable ? (
