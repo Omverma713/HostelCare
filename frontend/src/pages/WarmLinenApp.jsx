@@ -964,42 +964,40 @@ const handleSendMessage = (e) => {
                 const dishes = prioritizeMealDishes(mealObj);
                 const headlineDish = dishes[0] || 'Special campus meal menu';
                 const accompaniments = dishes.slice(1);
+                const pickedHomeSidesCount = accompaniments.filter((item) => spotlightPlatePicks[item]).length;
+                const homeStatusLabel = isServingNow
+                  ? `Serving Now${countdown ? ` • ${countdown}` : ''}`
+                  : `Starts in ${countdown || 'soon'}`;
 
                 return (
-                  <div 
-                    className="tactile-spotlight-card"
-                    onClick={() => {
-                      if (!isServingNow) {
-                        setMessViewFilter('upcoming');
-                      }
-                      handleTabSwitch('mess');
-                    }}
-                    title="Click to view dining timetable & upcoming meals"
-                    style={{ cursor: 'pointer' }}
-                  >
+                  <div className="tactile-spotlight-card tactile-spotlight-home">
                     <div className="tactile-spotlight-header">
-                      <span className="tactile-spotlight-meal-tag">
-                        <span>{slotIcon}</span>
-                        <span style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 700 }}>
-                          {featuredSlot?.isTomorrow ? "Tomorrow's " : ''}{slotName}
+                      <div className="tactile-spotlight-title-group">
+                        <span className="tactile-spotlight-icon-box" aria-hidden="true">
+                          {slotIcon}
                         </span>
-                      </span>
-                      {isServingNow ? (
-                        <span className="tactile-live-badge" title="Currently within official dining hours">
-                          <span className="tactile-pulse-dot" />
-                          <span>Serving Now: {slotTiming}</span>
-                          {countdown && <span style={{ opacity: 0.9, fontSize: 11, marginLeft: 4 }}>({countdown})</span>}
-                        </span>
-                      ) : (
-                        <span 
-                          className="tactile-live-badge" 
-                          style={{ background: 'rgba(217, 119, 6, 0.15)', borderColor: 'rgba(217, 119, 6, 0.35)', color: '#D97706' }} 
-                          title="Upcoming scheduled dining window"
+                        <div className="tactile-spotlight-heading-stack">
+                          <span className="tactile-spotlight-eyebrow">
+                            {isServingNow ? 'Serving Now' : 'Upcoming Next'}
+                          </span>
+                          <span className="tactile-spotlight-meal-tag">
+                            {featuredSlot?.isTomorrow ? "Tomorrow's " : ''}{slotName}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="tactile-spotlight-badges">
+                        <span
+                          className={`tactile-live-badge ${isServingNow ? 'is-live' : 'is-upcoming'}`}
+                          title={isServingNow ? 'Currently within official dining hours' : 'Upcoming scheduled dining window'}
                         >
-                          <span className="tactile-pulse-dot" style={{ background: '#F59E0B', boxShadow: '0 0 8px rgba(245, 158, 11, 0.6)' }} />
-                          <span>Upcoming Next • {countdown || slotTiming}</span>
+                          <span className="tactile-pulse-dot" />
+                          <span>{homeStatusLabel}</span>
                         </span>
-                      )}
+                        <span className="tactile-timing-subpill">
+                          🕒 {slotTiming}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="tactile-section-label">
@@ -1009,16 +1007,50 @@ const handleSendMessage = (e) => {
 
                     {accompaniments.length > 0 && (
                       <>
-                        <div className="tactile-section-label" style={{ marginTop: 14 }}>Accompaniment</div>
+                        <div className="tactile-section-label" style={{ marginTop: 10 }}>Accompaniment</div>
                         <div className="tactile-pills-row">
-                          {accompaniments.map((item, idx) => (
-                            <span key={idx} className="tactile-dish-pill-solid">
-                              {item}
-                            </span>
-                          ))}
+                          {accompaniments.map((item, idx) => {
+                            const isPicked = Boolean(spotlightPlatePicks[item]);
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleSpotlightPlateItem(item);
+                                }}
+                                className={`tactile-dish-pill-solid interactive ${isPicked ? 'picked' : ''}`}
+                                aria-pressed={isPicked}
+                              >
+                                {isPicked && <span className="tactile-pill-check">✓</span>}
+                                <span>{item}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </>
                     )}
+
+                    <div className="tactile-spotlight-actions-bar">
+                      <span className="tactile-plate-hint">
+                        {pickedHomeSidesCount > 0
+                          ? `🍽️ ${pickedHomeSidesCount} side${pickedHomeSidesCount > 1 ? 's' : ''} on your plate`
+                          : 'Tap dishes to build your plate'}
+                      </span>
+                      <button
+                        type="button"
+                        className="tactile-jump-btn"
+                        onClick={() => {
+                          if (!isServingNow) {
+                            setMessViewFilter('upcoming');
+                          }
+                          handleTabSwitch('mess');
+                        }}
+                      >
+                        <span>Full Menu</span>
+                        <span aria-hidden="true">→</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })()}

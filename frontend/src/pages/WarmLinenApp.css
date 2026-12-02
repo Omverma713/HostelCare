@@ -3463,7 +3463,9 @@ body.login-dark-theme .tactile-spotlight-meal-tag {
 .tactile-live-badge {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: 100%;
   padding: 5px 12px;
   border-radius: 9999px;
   background: #F9EBE6;
@@ -3472,7 +3474,6 @@ body.login-dark-theme .tactile-spotlight-meal-tag {
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  white-space: nowrap;
 }
 
 .tactile-live-badge.is-upcoming {
@@ -4322,14 +4323,40 @@ body.login-dark-theme .tactile-emoji-btn.active {
 .tactile-dish-pill-solid {
   background: #9C5B49;
   color: #FFFFFF;
+  border: 1px solid transparent;
   border-radius: 9999px;
-  padding: 7px 16px;
-  font-size: 13.5px;
+  padding: 7px 15px;
+  font-size: 13px;
   font-weight: 600;
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   box-shadow: 0 2px 6px rgba(156, 91, 73, 0.22);
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tactile-dish-pill-solid.interactive {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tactile-dish-pill-solid.interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(156, 91, 73, 0.28);
+}
+
+.tactile-dish-pill-solid.interactive:active {
+  transform: scale(0.97);
+}
+
+.tactile-dish-pill-solid.interactive.picked {
+  background: #3E6649;
+  box-shadow: 0 3px 10px rgba(62, 102, 73, 0.28);
+}
+
+.tactile-pill-check {
+  font-weight: 800;
 }
 
 .tactile-dish-pill-solid:hover {
