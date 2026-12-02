@@ -31,17 +31,36 @@ export default function WarmLinenApp({ embedded = false, initialTab }) {
   const [updateAvailable, setUpdateAvailable] = useState(() => appUpdateService.getState().updateAvailable);
   const [latestVersion, setLatestVersion] = useState(() => appUpdateService.getState().latestVersion);
   const [currentVersion, setCurrentVersion] = useState(() => appUpdateService.getDisplayVersion());
+  const [otaStatus, setOtaStatus] = useState(() => appUpdateService.getState().otaStatus || 'idle');
+  const [otaProgress, setOtaProgress] = useState(() => appUpdateService.getState().otaProgress || 0);
+  const [requiresNativeApk, setRequiresNativeApk] = useState(() => Boolean(appUpdateService.getState().requiresNativeApk));
 
   useEffect(() => {
     const unsub = appUpdateService.addListener((state) => {
       setUpdateAvailable(Boolean(state.updateAvailable));
       if (state.latestVersion) setLatestVersion(state.latestVersion);
       setCurrentVersion(appUpdateService.getDisplayVersion());
+      setOtaStatus(state.otaStatus || 'idle');
+      setOtaProgress(typeof state.otaProgress === 'number' ? state.otaProgress : 0);
+      setRequiresNativeApk(Boolean(state.requiresNativeApk));
     });
     return unsub;
   }, []);
 
   const handleCheckUpdate = async () => {
+    if (otaStatus === 'downloading') {
+      triggerToast('info', `Downloading live update (${Math.max(5, otaProgress)}%)...`);
+      return;
+    }
+    if (otaStatus === 'ready' || otaStatus === 'applied') {
+      triggerToast('info', 'Applying downloaded update...');
+      try {
+        await appUpdateService.downloadAndApplyOta({ reloadImmediately: true });
+      } catch {
+        window.location.reload();
+      }
+      return;
+    }
     setCheckingUpdate(true);
     triggerToast('info', 'Checking for latest HostelCare updates...');
     try {
@@ -678,26 +697,78 @@ const handleSendMessage = (e) => {
                     <span className="tactile-pulse-dot" />
                     <span>In Campus</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleCheckUpdate}
-                    title="Click to check for app updates"
-                    style={{
-                      background: updateAvailable ? '#FEF3C7' : 'rgba(156, 91, 73, 0.12)',
-                      color: updateAvailable ? '#B45309' : '#9C5B49',
-                      border: '1px solid ' + (updateAvailable ? '#FDE68A' : 'rgba(156, 91, 73, 0.25)'),
-                      padding: '4px 10px',
-                      borderRadius: 9999,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4
-                    }}
-                  >
-                    <span>{updateAvailable ? '⚡ v' + latestVersion : 'v' + currentVersion + ' 🚀'}</span>
-                  </button>
+                  {(() => {
+                    const isOtaDownloading = otaStatus === 'downloading';
+                    const isOtaReady = otaStatus === 'ready' || otaStatus === 'applied';
+                    const clampedPct = Math.max(8, Math.min(100, Math.round(otaProgress || 0)));
+                    const ringOffset = 34 - (34 * clampedPct) / 100;
+                    const pillStateClass = isOtaDownloading
+                      ? 'is-downloading'
+                      : isOtaReady
+                      ? 'is-ready'
+                      : updateAvailable
+                      ? (requiresNativeApk ? 'is-apk-available' : 'is-ota-available')
+                      : checkingUpdate
+                      ? 'is-checking'
+                      : 'is-idle';
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={handleCheckUpdate}
+                        title={
+                          isOtaDownloading
+                            ? `Downloading OTA update (${clampedPct}%)`
+                            : isOtaReady
+                            ? 'Update ready — tap to apply'
+                            : 'Click to check for app updates'
+                        }
+                        className={`version-status-pill ${pillStateClass}`}
+                      >
+                        {isOtaDownloading && (
+                          <>
+                            <span
+                              className="version-pill-fill"
+                              style={{ width: `${clampedPct}%` }}
+                              aria-hidden="true"
+                            />
+                            <span className="version-pill-shimmer" aria-hidden="true" />
+                          </>
+                        )}
+                        <span className="version-pill-content">
+                          {isOtaDownloading ? (
+                            <>
+                              <svg className="version-pill-ring" viewBox="0 0 14 14" aria-hidden="true">
+                                <circle className="ring-track" cx="7" cy="7" r="5.4" />
+                                <circle
+                                  className="ring-progress"
+                                  cx="7"
+                                  cy="7"
+                                  r="5.4"
+                                  style={{ strokeDashoffset: ringOffset }}
+                                />
+                              </svg>
+                              <span>Updating {clampedPct}%</span>
+                            </>
+                          ) : isOtaReady ? (
+                            <>
+                              <span className="version-pill-dot-ready" aria-hidden="true">✓</span>
+                              <span>Ready • Tap</span>
+                            </>
+                          ) : checkingUpdate ? (
+                            <>
+                              <span className="version-pill-spin" aria-hidden="true">↻</span>
+                              <span>Checking...</span>
+                            </>
+                          ) : updateAvailable ? (
+                            <span>⚡ v{latestVersion}</span>
+                          ) : (
+                            <span>v{currentVersion} 🚀</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
