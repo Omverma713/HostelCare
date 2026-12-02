@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.124': [
+    'Tactile Liquid Wave bottom-sheet In-App Updater UI',
+    'Minimize-to-background pill & 3-step SHA-256 tracker',
+  ],
   '1.2.2.123': [
     'Compact version-specific changelog in update card',
     'Cleaner popup without idle progress clutter',

@@ -396,6 +396,7 @@ function ChangelogMediaRenderer({ releaseNotes, releaseMedia = [], isDark = true
 export default function AppUpdateModal() {
   const [state, setState] = useState(() => appUpdateService.updateState);
   const [rechecking, setRechecking] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -405,6 +406,13 @@ export default function AppUpdateModal() {
     appUpdateService.initialize();
     const unsubscribe = appUpdateService.subscribe((updatedState) => {
       setState(updatedState);
+      if (
+        updatedState?.downloadStatus === 'ready_to_install' ||
+        updatedState?.downloadStatus === 'permission_required' ||
+        updatedState?.downloadStatus === 'error'
+      ) {
+        setIsMinimized(false);
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -584,6 +592,51 @@ export default function AppUpdateModal() {
     pillBg: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EFE9DC',
   };
 
+  if (isMinimized && isDownloading) {
+    const minPct = Math.max(8, percent);
+    return (
+      <button
+        type="button"
+        onClick={() => setIsMinimized(false)}
+        style={{
+          position: 'fixed',
+          bottom: '18px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 999999,
+          overflow: 'hidden',
+          borderRadius: '9999px',
+          border: modalStyle.border,
+          background: modalStyle.dialogBg,
+          color: modalStyle.color,
+          boxShadow: modalStyle.boxShadow,
+          padding: '10px 18px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '10px',
+          fontFamily: modalStyle.fontBody,
+          fontSize: '0.82rem',
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: `${minPct}%`,
+            background: isDark ? 'rgba(201, 130, 109, 0.28)' : 'rgba(192, 118, 96, 0.22)',
+            transition: 'width 0.3s ease',
+            zIndex: 0,
+          }}
+        />
+        <span style={{ position: 'relative', zIndex: 1 }}>↓ Updating v{state.latestVersion} • {percent}%</span>
+        <span style={{ position: 'relative', zIndex: 1, fontSize: '0.72rem', opacity: 0.75 }}>Tap</span>
+      </button>
+    );
+  }
+
   return (
     <div
       style={{
@@ -597,9 +650,9 @@ export default function AppUpdateModal() {
         backdropFilter: 'blur(10px)',
         WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-end',
         justifyContent: 'center',
-        padding: '1rem',
+        padding: '1rem 0.85rem 1.15rem',
         animation: 'fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
       onClick={(e) => {
@@ -608,6 +661,29 @@ export default function AppUpdateModal() {
         }
       }}
     >
+      <style>{`
+        @keyframes hcModalWaveSlosh {
+          0%, 100% { transform: translateY(-2px) scaleY(1); }
+          50% { transform: translateY(2px) scaleY(1.06); }
+        }
+        @keyframes hcModalEqBounce {
+          0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+          50% { transform: scaleY(1); opacity: 1; }
+        }
+        @keyframes hcSheetUp {
+          from { opacity: 0; transform: translateY(22px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .hc-modal-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+        .hc-modal-eq span {
+          width: 3px; height: 16px; border-radius: 999px;
+          background: currentColor; transform-origin: bottom;
+          animation: hcModalEqBounce 0.85s ease-in-out infinite;
+        }
+        .hc-modal-eq span:nth-child(2) { animation-delay: 0.15s; }
+        .hc-modal-eq span:nth-child(3) { animation-delay: 0.3s; }
+        .hc-modal-eq span:nth-child(4) { animation-delay: 0.45s; }
+      `}</style>
       <div
         className="app-update-modal-dialog"
         style={{
@@ -616,21 +692,26 @@ export default function AppUpdateModal() {
           maxHeight: 'min(92vh, 700px)',
           display: 'flex',
           flexDirection: 'column',
-          background: modalStyle.dialogBg,
-          borderRadius: '24px',
+          background: isDark ? '#1E1915' : '#FAF8F4',
+          borderRadius: '28px',
           border: modalStyle.border,
           boxShadow: modalStyle.boxShadow,
           overflow: 'hidden',
           position: 'relative',
           color: modalStyle.color,
           fontFamily: modalStyle.fontBody,
+          animation: 'hcSheetUp 0.24s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {/* Accent Bar */}
+        {/* Tactile Bottom-Sheet Drag Handle */}
         <div
           style={{
+            width: '44px',
             height: '4px',
-            background: modalStyle.accentBar,
+            borderRadius: '999px',
+            background: isDark ? '#4A3E35' : '#D7CFC2',
+            margin: '10px auto 2px',
+            flexShrink: 0,
           }}
         />
 
@@ -840,151 +921,270 @@ export default function AppUpdateModal() {
           )}
 
           {/* ============================================================== */}
-          {/* CASE 2: Active In-App Downloading with Live Interactive Progress */}
+          {/* CASE 2: Concept 1 — Tactile Liquid Wave Bottom Sheet */}
           {/* ============================================================== */}
-          {isDownloading && (
-            <div style={{ textAlign: 'center', padding: '0.5rem 0' }}>
-              {/* Animated Download Pulse Icon */}
-              <div
-                style={{
-                  width: '68px',
-                  height: '68px',
-                  borderRadius: '22px',
-                  background: isDark ? 'rgba(201, 130, 109, 0.18)' : '#F9EBE6',
-                  border: isDark ? '1px solid rgba(201, 130, 109, 0.35)' : '1px solid #EBC7BB',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '0 auto 1.15rem',
-                  color: isDark ? '#D88B74' : '#9C5B49',
-                  boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.35)' : '0 8px 20px rgba(156, 91, 73, 0.15)',
-                  position: 'relative',
-                }}
-              >
-                <ArrowDownCircle size={34} />
-              </div>
+          {isDownloading && (() => {
+            const wavePct = Math.max(10, Math.min(100, percent));
+            const isVerifying = percent >= 88;
+            const releaseBullets = (state.releaseNotes || '')
+              .split('\n')
+              .map((l) => l.replace(/^[\d.\-*•\s]+/, '').trim())
+              .filter(Boolean)
+              .slice(0, 2);
 
-              <div
-                style={{
-                  display: 'inline-block',
-                  padding: '3px 10px',
-                  borderRadius: '999px',
-                  background: isDark ? 'rgba(56, 189, 248, 0.14)' : '#E0F2FE',
-                  color: modalStyle.accentInfoColor,
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  marginBottom: '8px',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                VERIFIED PACKAGE STREAM
-              </div>
+            return (
+              <div style={{ padding: '0.25rem 0 0.1rem' }}>
+                {/* Header Row: Version Pill + 4-bar Equalizer */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      borderRadius: '9999px',
+                      background: '#9C5B49',
+                      color: '#FFFFFF',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    v{state.latestVersion} • {isOtaMode ? 'Live OTA' : 'Native APK'}
+                  </span>
+                  <span className="hc-modal-eq" style={{ color: isDark ? '#D88B74' : '#242523' }} aria-hidden="true">
+                    <span /><span /><span /><span />
+                  </span>
+                </div>
 
-              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.01em', color: modalStyle.color }}>
-                Downloading HostelCare v{state.latestVersion}
-              </h3>
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.85rem', color: modalStyle.subText }}>
-                {state.statusMessage || 'Please stay in the app while the update downloads securely.'}
-              </p>
+                {/* Editorial Serif Title */}
+                <h3
+                  style={{
+                    margin: '0 0 1rem',
+                    fontFamily: modalStyle.fontTitle,
+                    fontSize: '1.65rem',
+                    fontWeight: 700,
+                    letterSpacing: '-0.02em',
+                    color: modalStyle.color,
+                    textAlign: 'left',
+                  }}
+                >
+                  Updating HostelCare
+                </h3>
 
-              {/* Progress Bar Container */}
-              <div
-                style={{
-                  background: modalStyle.progressTrackBg,
-                  borderRadius: '999px',
-                  height: '12px',
-                  width: '100%',
-                  overflow: 'hidden',
-                  marginBottom: '0.75rem',
-                  position: 'relative',
-                  border: modalStyle.cardBoxBorder,
-                }}
-              >
+                {/* Hero Curved Liquid Wave Progress Card */}
                 <div
                   style={{
-                    height: '100%',
-                    width: `${percent}%`,
-                    background: 'linear-gradient(90deg, #9C5B49 0%, #C9826D 50%, #38bdf8 100%)',
-                    borderRadius: '999px',
-                    transition: 'width 0.2s ease-out',
-                    boxShadow: '0 0 12px rgba(201, 130, 109, 0.65)',
-                  }}
-                />
-              </div>
-
-              {/* Progress Text Details */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: '0.82rem',
-                  color: modalStyle.subText,
-                  marginBottom: '1.25rem',
-                  fontWeight: 600,
-                }}
-              >
-                <span>
-                  {bytesDownloadedMb} MB {totalBytesMb ? `/ ${totalBytesMb} MB` : ''}
-                </span>
-                <span
-                  style={{
-                    color: modalStyle.accentInfoColor,
-                    fontWeight: 800,
-                    background: isDark ? 'rgba(56, 189, 248, 0.14)' : '#E0F2FE',
-                    padding: '2px 9px',
-                    borderRadius: '999px',
-                    fontSize: '0.78rem',
+                    position: 'relative',
+                    height: '56px',
+                    borderRadius: '18px',
+                    background: isDark ? '#2B231D' : '#EFE7DB',
+                    border: isDark ? '1.5px solid #45382E' : '1.5px solid #D9CFC0',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '0.95rem',
+                    boxShadow: isDark ? 'inset 0 2px 6px rgba(0,0,0,0.35)' : 'inset 0 2px 6px rgba(105, 93, 76, 0.08)',
                   }}
                 >
-                  {percent}%
-                </span>
-              </div>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      bottom: 0,
+                      width: `${wavePct}%`,
+                      display: 'flex',
+                      alignItems: 'stretch',
+                      transition: 'width 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        flex: 1,
+                        background: 'linear-gradient(135deg, #B5644E 0%, #C97D66 100%)',
+                      }}
+                    />
+                    <svg
+                      viewBox="0 0 18 56"
+                      preserveAspectRatio="none"
+                      style={{
+                        width: '14px',
+                        height: '115%',
+                        marginLeft: '-1px',
+                        fill: '#C97D66',
+                        animation: 'hcModalWaveSlosh 1.5s ease-in-out infinite',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <path d="M0,0 Q15,14 6,28 T0,56 L0,56 L0,0 Z" />
+                    </svg>
+                  </div>
+                  <span
+                    style={{
+                      position: 'relative',
+                      zIndex: 2,
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      color: percent >= 42 ? '#FFFFFF' : modalStyle.color,
+                      textShadow: percent >= 42 ? '0 1px 4px rgba(0,0,0,0.25)' : 'none',
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    Downloading {percent}% • {bytesDownloadedMb}{totalBytesMb ? ` / ${totalBytesMb}` : ''} MB
+                  </span>
+                </div>
 
-              {/* Cancel Button & Direct Browser Mirror */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-                <button
-                  type="button"
-                  onClick={handleCancelDownload}
+                {/* 3-Step Horizontal Pill Tracker */}
+                <div
                   style={{
-                    width: '100%',
-                    padding: '0.75rem',
-                    borderRadius: '12px',
-                    border: modalStyle.secondaryBtnBorder,
-                    background: modalStyle.secondaryBtnBg,
-                    color: modalStyle.secondaryBtnColor,
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                    marginBottom: '0.95rem',
                   }}
                 >
-                  Cancel Download
-                </button>
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      background: isDark ? 'rgba(201, 130, 109, 0.2)' : '#F5E4DE',
+                      border: '1px solid #C07660',
+                      color: isDark ? '#F4C3B4' : '#7D3E2D',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ✓ 1. Download
+                  </span>
+                  <span style={{ flex: 1, height: '1.5px', background: isDark ? '#3B3129' : '#DFD7C8' }} />
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      background: isVerifying
+                        ? (isDark ? 'rgba(201, 130, 109, 0.2)' : '#F5E4DE')
+                        : (isDark ? '#27211C' : '#FFFFFF'),
+                      border: isVerifying ? '1px solid #C07660' : modalStyle.cardBoxBorder,
+                      color: modalStyle.color,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    🔒 2. SHA-256 Verify
+                  </span>
+                  <span style={{ flex: 1, height: '1.5px', background: isDark ? '#3B3129' : '#DFD7C8' }} />
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      background: isDark ? '#231E1A' : '#EFEAE0',
+                      color: modalStyle.mutedText,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    3. Install
+                  </span>
+                </div>
+
+                {/* Compact What's New Mini-Box */}
+                <div
+                  style={{
+                    background: isDark ? '#27211C' : '#F3EEE4',
+                    border: modalStyle.whatsNewBorder,
+                    borderRadius: '14px',
+                    padding: '0.75rem 0.9rem',
+                    marginBottom: '1rem',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: modalStyle.color, marginBottom: '4px' }}>
+                    What's New
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '0.78rem', lineHeight: 1.45, color: modalStyle.subText }}>
+                    {(releaseBullets.length > 0
+                      ? releaseBullets
+                      : ['WhatsApp lockscreen calling & persistent Hang Up bar', '720p HD video boost & reliable camera toggle']
+                    ).map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Tactile Action Buttons */}
+                <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
+                  {!state.forceUpdate && (
+                    <button
+                      type="button"
+                      onClick={() => setIsMinimized(true)}
+                      style={{
+                        flex: 1.6,
+                        padding: '0.75rem 0.85rem',
+                        borderRadius: '9999px',
+                        border: '1.5px solid #9C5B49',
+                        background: 'transparent',
+                        color: isDark ? '#F4C3B4' : '#9C5B49',
+                        fontWeight: 700,
+                        fontSize: '0.82rem',
+                        cursor: 'pointer',
+                        fontFamily: modalStyle.fontBody,
+                      }}
+                    >
+                      Minimize to Background
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCancelDownload}
+                    style={{
+                      flex: 1,
+                      padding: '0.75rem 0.85rem',
+                      borderRadius: '9999px',
+                      border: modalStyle.secondaryBtnBorder,
+                      background: modalStyle.secondaryBtnBg,
+                      color: modalStyle.color,
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      fontFamily: modalStyle.fontBody,
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleOpenBrowserDownload}
                   style={{
+                    width: '100%',
                     background: 'none',
                     border: 'none',
                     color: modalStyle.accentInfoColor,
-                    fontSize: '0.76rem',
+                    fontSize: '0.73rem',
                     fontWeight: 600,
                     textDecoration: 'underline',
                     cursor: 'pointer',
-                    padding: '4px',
+                    padding: '8px 4px 0',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '5px',
                   }}
                 >
-                  <ExternalLink size={13} />
+                  <ExternalLink size={12} />
                   Slow on hostel Wi-Fi? Download directly via browser
                 </button>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ============================================================== */}
           {/* CASE 3: Permission Required to Install Unknown Apps (Android 8.0+) */}
