@@ -397,6 +397,9 @@ export default function AppUpdateModal() {
   const [state, setState] = useState(() => appUpdateService.updateState);
   const [rechecking, setRechecking] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [speedMbps, setSpeedMbps] = useState(null);
+  const [etaSeconds, setEtaSeconds] = useState(null);
+  const speedTrackerRef = React.useRef({ lastBytes: 0, lastTs: 0, smoothedSpeed: 0 });
   const { user } = useAuth();
 
   useEffect(() => {
@@ -406,6 +409,35 @@ export default function AppUpdateModal() {
     appUpdateService.initialize();
     const unsubscribe = appUpdateService.subscribe((updatedState) => {
       setState(updatedState);
+      if (updatedState?.downloadStatus === 'downloading') {
+        const bytes = updatedState?.downloadProgress?.bytesDownloaded || 0;
+        const total = updatedState?.downloadProgress?.totalBytes || 0;
+        const now = Date.now();
+        const tracker = speedTrackerRef.current;
+        if (tracker.lastTs > 0 && now - tracker.lastTs >= 350 && bytes >= tracker.lastBytes) {
+          const dtSec = (now - tracker.lastTs) / 1000;
+          const instantMbps = ((bytes - tracker.lastBytes) / (1024 * 1024)) / dtSec;
+          const nextSpeed = tracker.smoothedSpeed > 0
+            ? tracker.smoothedSpeed * 0.65 + instantMbps * 0.35
+            : instantMbps;
+          tracker.smoothedSpeed = nextSpeed;
+          tracker.lastBytes = bytes;
+          tracker.lastTs = now;
+          if (nextSpeed > 0.01) {
+            setSpeedMbps(nextSpeed.toFixed(1));
+            if (total > bytes) {
+              setEtaSeconds(Math.max(1, Math.round(((total - bytes) / (1024 * 1024)) / nextSpeed)));
+            }
+          }
+        } else if (tracker.lastTs === 0) {
+          tracker.lastBytes = bytes;
+          tracker.lastTs = now;
+        }
+      } else {
+        speedTrackerRef.current = { lastBytes: 0, lastTs: 0, smoothedSpeed: 0 };
+        setSpeedMbps(null);
+        setEtaSeconds(null);
+      }
       if (
         updatedState?.downloadStatus === 'ready_to_install' ||
         updatedState?.downloadStatus === 'permission_required' ||
@@ -921,267 +953,223 @@ export default function AppUpdateModal() {
           )}
 
           {/* ============================================================== */}
-          {/* CASE 2: Concept 1 — Tactile Liquid Wave Bottom Sheet */}
+          {/* CASE 2: Concept 6 — Arc Speedometer Gauge & Milestone Badges */}
           {/* ============================================================== */}
           {isDownloading && (() => {
-            const wavePct = Math.max(10, Math.min(100, percent));
-            const isVerifying = percent >= 88;
-            const releaseBullets = (state.releaseNotes || '')
-              .split('\n')
-              .map((l) => l.replace(/^[\d.\-*•\s]+/, '').trim())
-              .filter(Boolean)
-              .slice(0, 2);
+            const clampedPct = Math.max(2, Math.min(100, percent));
+            const arcRadius = 82;
+            const arcLength = Math.PI * arcRadius * (240 / 180); // 240-deg speedometer arc
+            const dashOffset = arcLength - (arcLength * clampedPct) / 100;
+            const isVerifying = percent >= 90;
+            const etaLabel = etaSeconds ? `${etaSeconds}s left` : `${bytesDownloadedMb}${totalBytesMb ? ` / ${totalBytesMb}` : ''} MB`;
+            const arcSubText = speedMbps ? `${speedMbps} MB/s • ${etaLabel}` : etaLabel;
 
             return (
-              <div style={{ padding: '0.25rem 0 0.1rem' }}>
-                {/* Header Row: Version Pill + 4-bar Equalizer */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '5px 12px',
-                      borderRadius: '9999px',
-                      background: '#9C5B49',
-                      color: '#FFFFFF',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.01em',
-                    }}
-                  >
-                    v{state.latestVersion} • {isOtaMode ? 'Live OTA' : 'Native APK'}
-                  </span>
-                  <span className="hc-modal-eq" style={{ color: isDark ? '#D88B74' : '#242523' }} aria-hidden="true">
-                    <span /><span /><span /><span />
-                  </span>
-                </div>
-
-                {/* Editorial Serif Title */}
+              <div style={{ textAlign: 'center', padding: '0.2rem 0 0.15rem' }}>
                 <h3
                   style={{
-                    margin: '0 0 1rem',
-                    fontFamily: modalStyle.fontTitle,
-                    fontSize: '1.65rem',
+                    margin: '0 0 0.2rem',
+                    fontSize: '1.15rem',
                     fontWeight: 700,
-                    letterSpacing: '-0.02em',
                     color: modalStyle.color,
-                    textAlign: 'left',
+                    letterSpacing: '-0.01em',
                   }}
                 >
-                  Updating HostelCare
+                  HostelCare Update
                 </h3>
+                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: modalStyle.subText, marginBottom: '0.5rem' }}>
+                  v{state.latestVersion}
+                </div>
 
-                {/* Hero Curved Liquid Wave Progress Card */}
-                <div
-                  style={{
-                    position: 'relative',
-                    height: '56px',
-                    borderRadius: '18px',
-                    background: isDark ? '#2B231D' : '#EFE7DB',
-                    border: isDark ? '1.5px solid #45382E' : '1.5px solid #D9CFC0',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginBottom: '0.95rem',
-                    boxShadow: isDark ? 'inset 0 2px 6px rgba(0,0,0,0.35)' : 'inset 0 2px 6px rgba(105, 93, 76, 0.08)',
-                  }}
-                >
+                {/* 240-Degree Semi-Circular Arc Speedometer Gauge */}
+                <div style={{ position: 'relative', width: '216px', height: '164px', margin: '0 auto 0.45rem' }}>
+                  <svg viewBox="0 0 210 175" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
+                    <defs>
+                      <linearGradient id="hcArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#C9735B" />
+                        <stop offset="55%" stopColor="#E39B6D" />
+                        <stop offset="100%" stopColor="#F5C77E" />
+                      </linearGradient>
+                      <filter id="hcArcGlow" x="-25%" y="-25%" width="150%" height="150%">
+                        <feGaussianBlur stdDeviation="4" result="blur" />
+                        <feMerge>
+                          <feMergeNode in="blur" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
+                    {/* Track Arc */}
+                    <path
+                      d="M 34 146 A 82 82 0 1 1 176 146"
+                      fill="none"
+                      stroke={isDark ? '#322923' : '#E7DFD2'}
+                      strokeWidth="14"
+                      strokeLinecap="round"
+                    />
+                    {/* Active Progress Arc */}
+                    <path
+                      d="M 34 146 A 82 82 0 1 1 176 146"
+                      fill="none"
+                      stroke="url(#hcArcGrad)"
+                      strokeWidth="14"
+                      strokeLinecap="round"
+                      strokeDasharray={arcLength}
+                      strokeDashoffset={dashOffset}
+                      filter="url(#hcArcGlow)"
+                      style={{ transition: 'stroke-dashoffset 0.3s cubic-bezier(0.22, 1, 0.36, 1)' }}
+                    />
+                  </svg>
                   <div
-                    aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      bottom: 0,
-                      width: `${wavePct}%`,
+                      inset: 0,
                       display: 'flex',
-                      alignItems: 'stretch',
-                      transition: 'width 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingTop: '14px',
                     }}
                   >
                     <div
                       style={{
-                        flex: 1,
-                        background: 'linear-gradient(135deg, #B5644E 0%, #C97D66 100%)',
-                      }}
-                    />
-                    <svg
-                      viewBox="0 0 18 56"
-                      preserveAspectRatio="none"
-                      style={{
-                        width: '14px',
-                        height: '115%',
-                        marginLeft: '-1px',
-                        fill: '#C97D66',
-                        animation: 'hcModalWaveSlosh 1.5s ease-in-out infinite',
-                        flexShrink: 0,
+                        fontFamily: modalStyle.fontTitle,
+                        fontSize: '2.55rem',
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        color: modalStyle.color,
+                        marginBottom: '6px',
                       }}
                     >
-                      <path d="M0,0 Q15,14 6,28 T0,56 L0,56 L0,0 Z" />
-                    </svg>
+                      {percent}%
+                    </div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: modalStyle.subText }}>
+                      {arcSubText}
+                    </div>
                   </div>
-                  <span
-                    style={{
-                      position: 'relative',
-                      zIndex: 2,
-                      fontSize: '0.88rem',
-                      fontWeight: 700,
-                      color: percent >= 42 ? '#FFFFFF' : modalStyle.color,
-                      textShadow: percent >= 42 ? '0 1px 4px rgba(0,0,0,0.25)' : 'none',
-                      letterSpacing: '0.01em',
-                    }}
-                  >
-                    Downloading {percent}% • {bytesDownloadedMb}{totalBytesMb ? ` / ${totalBytesMb}` : ''} MB
-                  </span>
                 </div>
 
-                {/* 3-Step Horizontal Pill Tracker */}
+                {/* 3 Glowing Milestone Pill Badges */}
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
+                    justifyContent: 'center',
+                    flexWrap: 'wrap',
                     gap: '6px',
-                    marginBottom: '0.95rem',
+                    marginBottom: '1.15rem',
                   }}
                 >
                   <span
                     style={{
-                      padding: '4px 10px',
+                      padding: '5px 10px',
                       borderRadius: '9999px',
-                      fontSize: '0.7rem',
+                      fontSize: '0.72rem',
                       fontWeight: 700,
-                      background: isDark ? 'rgba(201, 130, 109, 0.2)' : '#F5E4DE',
-                      border: '1px solid #C07660',
-                      color: isDark ? '#F4C3B4' : '#7D3E2D',
-                      whiteSpace: 'nowrap',
+                      background: isDark ? 'rgba(216, 179, 132, 0.14)' : '#F8EFE2',
+                      border: '1px solid rgba(212, 165, 116, 0.55)',
+                      color: isDark ? '#F3DFC1' : '#7D5229',
+                      boxShadow: '0 0 12px rgba(212, 165, 116, 0.18)',
                     }}
                   >
-                    ✓ 1. Download
+                    ✓ Connected
                   </span>
-                  <span style={{ flex: 1, height: '1.5px', background: isDark ? '#3B3129' : '#DFD7C8' }} />
                   <span
                     style={{
-                      padding: '4px 10px',
+                      padding: '5px 10px',
                       borderRadius: '9999px',
-                      fontSize: '0.7rem',
+                      fontSize: '0.72rem',
                       fontWeight: 700,
-                      background: isVerifying
-                        ? (isDark ? 'rgba(201, 130, 109, 0.2)' : '#F5E4DE')
-                        : (isDark ? '#27211C' : '#FFFFFF'),
-                      border: isVerifying ? '1px solid #C07660' : modalStyle.cardBoxBorder,
-                      color: modalStyle.color,
-                      whiteSpace: 'nowrap',
+                      background: !isVerifying
+                        ? (isDark ? 'rgba(216, 139, 116, 0.22)' : '#FCEAE4')
+                        : (isDark ? 'rgba(62, 102, 73, 0.25)' : '#E9F3EA'),
+                      border: !isVerifying ? '1px solid #D88B74' : '1px solid #6FAF7C',
+                      color: !isVerifying ? (isDark ? '#FFD8CC' : '#9C4832') : (isDark ? '#BFE0C5' : '#2D5037'),
+                      boxShadow: !isVerifying ? '0 0 14px rgba(216, 139, 116, 0.3)' : 'none',
                     }}
                   >
-                    🔒 2. SHA-256 Verify
+                    ⚡ {isVerifying ? 'Downloaded' : 'Downloading'}
                   </span>
-                  <span style={{ flex: 1, height: '1.5px', background: isDark ? '#3B3129' : '#DFD7C8' }} />
                   <span
                     style={{
-                      padding: '4px 10px',
+                      padding: '5px 10px',
                       borderRadius: '9999px',
-                      fontSize: '0.7rem',
+                      fontSize: '0.72rem',
                       fontWeight: 600,
-                      background: isDark ? '#231E1A' : '#EFEAE0',
-                      color: modalStyle.mutedText,
-                      whiteSpace: 'nowrap',
+                      background: isVerifying
+                        ? (isDark ? 'rgba(216, 139, 116, 0.22)' : '#FCEAE4')
+                        : (isDark ? 'rgba(255, 255, 255, 0.05)' : '#F2ECE2'),
+                      border: isVerifying ? '1px solid #D88B74' : modalStyle.cardBoxBorder,
+                      color: isVerifying ? (isDark ? '#FFD8CC' : '#9C4832') : modalStyle.mutedText,
                     }}
                   >
-                    3. Install
+                    🔒 {isVerifying ? 'SHA-256 Verify' : 'SHA-256 Next'}
                   </span>
                 </div>
 
-                {/* Compact What's New Mini-Box */}
-                <div
-                  style={{
-                    background: isDark ? '#27211C' : '#F3EEE4',
-                    border: modalStyle.whatsNewBorder,
-                    borderRadius: '14px',
-                    padding: '0.75rem 0.9rem',
-                    marginBottom: '1rem',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: modalStyle.color, marginBottom: '4px' }}>
-                    What's New
-                  </div>
-                  <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '0.78rem', lineHeight: 1.45, color: modalStyle.subText }}>
-                    {(releaseBullets.length > 0
-                      ? releaseBullets
-                      : ['WhatsApp lockscreen calling & persistent Hang Up bar', '720p HD video boost & reliable camera toggle']
-                    ).map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Tactile Action Buttons */}
-                <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
+                {/* Primary Minimize Pill + Cancel */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
                   {!state.forceUpdate && (
                     <button
                       type="button"
                       onClick={() => setIsMinimized(true)}
                       style={{
-                        flex: 1.6,
-                        padding: '0.75rem 0.85rem',
+                        width: '100%',
+                        padding: '0.82rem',
                         borderRadius: '9999px',
-                        border: '1.5px solid #9C5B49',
-                        background: 'transparent',
-                        color: isDark ? '#F4C3B4' : '#9C5B49',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #D88B74 0%, #C5755F 100%)',
+                        color: '#1E1612',
+                        fontWeight: 800,
+                        fontSize: '0.9rem',
                         cursor: 'pointer',
+                        boxShadow: '0 6px 18px rgba(216, 139, 116, 0.35)',
                         fontFamily: modalStyle.fontBody,
                       }}
                     >
-                      Minimize to Background
+                      Minimize
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handleCancelDownload}
                     style={{
-                      flex: 1,
-                      padding: '0.75rem 0.85rem',
+                      width: '100%',
+                      padding: '0.45rem',
                       borderRadius: '9999px',
-                      border: modalStyle.secondaryBtnBorder,
-                      background: modalStyle.secondaryBtnBg,
-                      color: modalStyle.color,
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
+                      border: 'none',
+                      background: 'transparent',
+                      color: modalStyle.subText,
+                      fontWeight: 600,
+                      fontSize: '0.84rem',
                       cursor: 'pointer',
                       fontFamily: modalStyle.fontBody,
                     }}
                   >
                     Cancel
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenBrowserDownload}
+                    style={{
+                      width: '100%',
+                      background: 'none',
+                      border: 'none',
+                      color: modalStyle.accentInfoColor,
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                      padding: '2px 4px 0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <ExternalLink size={12} />
+                    Slow on hostel Wi-Fi? Download directly via browser
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleOpenBrowserDownload}
-                  style={{
-                    width: '100%',
-                    background: 'none',
-                    border: 'none',
-                    color: modalStyle.accentInfoColor,
-                    fontSize: '0.73rem',
-                    fontWeight: 600,
-                    textDecoration: 'underline',
-                    cursor: 'pointer',
-                    padding: '8px 4px 0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px',
-                  }}
-                >
-                  <ExternalLink size={12} />
-                  Slow on hostel Wi-Fi? Download directly via browser
-                </button>
               </div>
             );
           })()}
