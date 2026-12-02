@@ -4077,7 +4077,51 @@ body.login-dark-theme .version-status-pill.is-ota-available {
   font-size: 12px;
   line-height: 1.45;
   color: #646560;
-  margin: 0 0 11px;
+  margin: 0;
+}
+
+.version-island-changelog {
+  background: #FAF8F4;
+  border: 1px solid #ECE6DA;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 11px;
+}
+
+.version-island-changelog-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9C5B49;
+  margin-bottom: 5px;
+}
+
+.version-island-changelog-list {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #4E4F4A;
+}
+
+html.dark-theme .version-island-changelog,
+body.login-dark-theme .version-island-changelog {
+  background: #1B1714;
+  border-color: #332B24;
+}
+
+html.dark-theme .version-island-changelog-title,
+body.login-dark-theme .version-island-changelog-title {
+  color: #D88B74;
+}
+
+html.dark-theme .version-island-changelog-list,
+body.login-dark-theme .version-island-changelog-list {
+  color: #D5C9B8;
 }
 
 .version-island-actions {

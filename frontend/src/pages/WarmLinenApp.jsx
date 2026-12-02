@@ -20,6 +20,41 @@ const DEPT_ICONS = {
   Mess: '🍲',
   Other: '🔧',
 };
+
+const OTA_VERSION_CHANGELOG = {
+  '1.2.2.123': [
+    'Compact version-specific changelog in update card',
+    'Cleaner popup without idle progress clutter',
+  ],
+  '1.2.2.122': [
+    'Fixed update card clipping & overlap via portal overlay',
+    'Smooth centered backdrop & tap-outside dismiss',
+  ],
+  '1.2.2.121': [
+    'Live Activity 4-bar equalizer & liquid wave animation',
+    'Interactive update tracker with SHA-256 check',
+  ],
+  '1.2.2.120': [
+    'Apple Live Activity equalizer bars on OTA pill',
+    'Sloshing curved liquid wave progress fill',
+  ],
+  '1.2.2.119': [
+    'Fixed Home meal timing pill overflow on mobile',
+    'Interactive side-dish plate builder & Full Menu jump',
+  ],
+  '1.2.2.118': [
+    'Dynamic Island update card & rocket flight tracker',
+    'Just-Updated sparkle badge after live OTA reload',
+  ],
+  '1.2.2.115': [
+    'Interactive Mess Spotlight & Special Option picker',
+    'Fixed mobile Meal card header spacing & icons',
+  ],
+  '1.2.2.114': [
+    'WhatsApp lockscreen call UI & persistent Hang Up bar',
+    '720p HD video boost & reliable camera switch',
+  ],
+};
 export default function WarmLinenApp({ embedded = false, initialTab }) {
   const { user, login, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -860,23 +895,25 @@ const handleSendMessage = (e) => {
                                 </button>
                               </div>
 
-                              {/* 3-Step Live Tracker + Rocket Progress Track */}
-                              <div className="version-island-steps">
-                                <div className={`island-step ${stepDownloadActive ? (isOtaDownloading && !stepVerifyActive ? 'active' : 'done') : ''}`}>
-                                  <span className="island-step-dot">{stepDownloadActive && !isOtaDownloading ? '✓' : '1'}</span>
-                                  <span>Download</span>
+                              {/* 3-Step Live Tracker + Rocket Progress Track (Only shown while downloading or ready) */}
+                              {(isOtaDownloading || isOtaReady) && (
+                                <div className="version-island-steps">
+                                  <div className={`island-step ${stepDownloadActive ? (isOtaDownloading && !stepVerifyActive ? 'active' : 'done') : ''}`}>
+                                    <span className="island-step-dot">{stepDownloadActive && !isOtaDownloading ? '✓' : '1'}</span>
+                                    <span>Download</span>
+                                  </div>
+                                  <span className="island-step-line" />
+                                  <div className={`island-step ${stepVerifyActive ? (isOtaReady ? 'done' : 'active') : ''}`}>
+                                    <span className="island-step-dot">{isOtaReady ? '✓' : '🔒'}</span>
+                                    <span>SHA-256</span>
+                                  </div>
+                                  <span className="island-step-line" />
+                                  <div className={`island-step ${stepReadyActive ? 'done' : ''}`}>
+                                    <span className="island-step-dot">{stepReadyActive ? '✓' : '3'}</span>
+                                    <span>Ready</span>
+                                  </div>
                                 </div>
-                                <span className="island-step-line" />
-                                <div className={`island-step ${stepVerifyActive ? (isOtaReady ? 'done' : 'active') : ''}`}>
-                                  <span className="island-step-dot">{isOtaReady ? '✓' : '🔒'}</span>
-                                  <span>SHA-256</span>
-                                </div>
-                                <span className="island-step-line" />
-                                <div className={`island-step ${stepReadyActive ? 'done' : ''}`}>
-                                  <span className="island-step-dot">{stepReadyActive ? '✓' : '3'}</span>
-                                  <span>Ready</span>
-                                </div>
-                              </div>
+                              )}
 
                               {isOtaDownloading && (
                                 <div className="version-island-track-wrap">
@@ -894,11 +931,32 @@ const handleSendMessage = (e) => {
                                 </div>
                               )}
 
-                              <p className="version-island-notes">
-                                {otaReleaseNotes
-                                  ? otaReleaseNotes.split('\n')[0]
-                                  : 'Interactive Mess cards, live OTA equalizer tracker & smooth In-App updates.'}
-                              </p>
+                              {(() => {
+                                const activeVer = (isOtaDownloading || isOtaReady)
+                                  ? (otaVersion || latestVersion || currentVersion)
+                                  : currentVersion;
+                                const versionChanges = OTA_VERSION_CHANGELOG[activeVer];
+                                const fallbackLine = (!updateAvailable && !isOtaDownloading)
+                                  ? 'Performance, UI polish & live OTA stability improvements.'
+                                  : (otaReleaseNotes ? otaReleaseNotes.split('\n')[0] : 'New live update ready to apply.');
+
+                                return (
+                                  <div className="version-island-changelog">
+                                    <div className="version-island-changelog-title">
+                                      What's New in v{activeVer}
+                                    </div>
+                                    {versionChanges ? (
+                                      <ul className="version-island-changelog-list">
+                                        {versionChanges.map((line, idx) => (
+                                          <li key={idx}>{line}</li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="version-island-notes">{fallbackLine}</p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
 
                               <div className="version-island-actions">
                                 {isOtaReady ? (
