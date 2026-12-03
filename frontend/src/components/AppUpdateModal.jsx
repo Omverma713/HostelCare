@@ -688,9 +688,9 @@ export default function AppUpdateModal() {
         backdropFilter: 'blur(10px)',
         WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
-        alignItems: 'flex-end',
+        alignItems: 'center',
         justifyContent: 'center',
-        padding: '1rem 0.85rem 1.15rem',
+        padding: '1rem',
         animation: 'fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
       onClick={(e) => {
