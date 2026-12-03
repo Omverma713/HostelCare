@@ -625,7 +625,8 @@ export default function AppUpdateModal() {
   };
 
   if (isMinimized && isDownloading) {
-    const minPct = Math.max(8, percent);
+    const minPct = Math.max(4, Math.min(100, percent));
+    const miniRingOffset = 44 - (44 * minPct) / 100;
     return (
       <button
         type="button"
@@ -638,33 +639,38 @@ export default function AppUpdateModal() {
           zIndex: 999999,
           overflow: 'hidden',
           borderRadius: '9999px',
-          border: modalStyle.border,
-          background: modalStyle.dialogBg,
+          border: '1px solid rgba(216, 139, 116, 0.45)',
+          background: isDark ? '#1E1915' : '#FAF8F4',
           color: modalStyle.color,
-          boxShadow: modalStyle.boxShadow,
-          padding: '10px 18px',
+          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.32)',
+          padding: '9px 16px',
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '10px',
+          gap: '9px',
           fontFamily: modalStyle.fontBody,
           fontSize: '0.82rem',
           fontWeight: 700,
           cursor: 'pointer',
+          whiteSpace: 'nowrap',
         }}
       >
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: `${minPct}%`,
-            background: isDark ? 'rgba(201, 130, 109, 0.28)' : 'rgba(192, 118, 96, 0.22)',
-            transition: 'width 0.3s ease',
-            zIndex: 0,
-          }}
-        />
-        <span style={{ position: 'relative', zIndex: 1 }}>↓ Updating v{state.latestVersion} • {percent}%</span>
-        <span style={{ position: 'relative', zIndex: 1, fontSize: '0.72rem', opacity: 0.75 }}>Tap</span>
+        <svg viewBox="0 0 18 18" style={{ width: '18px', height: '18px', transform: 'rotate(-90deg)', flexShrink: 0 }} aria-hidden="true">
+          <circle cx="9" cy="9" r="7" fill="none" stroke={isDark ? '#3B3028' : '#E3DAC8'} strokeWidth="2.4" />
+          <circle
+            cx="9"
+            cy="9"
+            r="7"
+            fill="none"
+            stroke="#D88B74"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeDasharray="44"
+            strokeDashoffset={miniRingOffset}
+            style={{ transition: 'stroke-dashoffset 0.25s ease' }}
+          />
+        </svg>
+        <span>v{state.latestVersion} • {percent}%{speedMbps ? ` (${speedMbps} MB/s)` : ''}</span>
+        <span style={{ fontSize: '0.7rem', color: '#D88B74', fontWeight: 800 }}>Expand ↑</span>
       </button>
     );
   }
@@ -1410,12 +1416,12 @@ export default function AppUpdateModal() {
           {/* ============================================================== */}
           {!isDownloading && !isPermissionRequired && !isInstalling && !isDownloadError && state.updateAvailable && (
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem', paddingRight: '88px' }}>
                 <div
                   style={{
-                    width: '48px',
-                    height: '48px',
-                    borderRadius: '15px',
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '14px',
                     background: state.forceUpdate
                       ? (isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEE2E2')
                       : isOtaMode
@@ -1433,20 +1439,22 @@ export default function AppUpdateModal() {
                     flexShrink: 0,
                   }}
                 >
-                  {state.forceUpdate ? <AlertCircle size={26} /> : isOtaMode ? <Zap size={25} /> : <Sparkles size={25} />}
+                  {state.forceUpdate ? <AlertCircle size={24} /> : isOtaMode ? <Zap size={23} /> : <Sparkles size={23} />}
                 </div>
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: '0.68rem',
                       fontWeight: 800,
                       color: state.forceUpdate ? '#dc2626' : isOtaMode ? modalStyle.emeraldColor : (isDark ? '#D88B74' : '#9C5B49'),
                       letterSpacing: '0.05em',
+                      lineHeight: 1.25,
+                      marginBottom: '2px',
                     }}
                   >
                     {state.forceUpdate ? 'CRITICAL UPDATE REQUIRED' : isOtaMode ? '⚡ LIVE OTA WEB UPDATE' : 'HOSTELCARE IN-APP UPDATE'}
                   </div>
-                  <h3 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 800, color: modalStyle.color, fontFamily: modalStyle.fontTitle }}>
+                  <h3 style={{ margin: 0, fontSize: '1.16rem', fontWeight: 800, color: modalStyle.color, fontFamily: modalStyle.fontTitle, lineHeight: 1.2 }}>
                     {state.forceUpdate ? 'Update Required to Continue' : isOtaMode ? 'Instant Live Update Ready' : 'New Version Available!'}
                   </h3>
                 </div>
@@ -1457,12 +1465,14 @@ export default function AppUpdateModal() {
                 style={{
                   background: modalStyle.cardBoxBg,
                   borderRadius: '14px',
-                  padding: '0.8rem 1rem',
+                  padding: '0.75rem 0.9rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  fontSize: '0.825rem',
-                  marginBottom: '1rem',
+                  flexWrap: 'wrap',
+                  gap: '6px',
+                  fontSize: '0.8rem',
+                  marginBottom: '0.9rem',
                   border: modalStyle.cardBoxBorder,
                 }}
               >
@@ -1548,18 +1558,20 @@ export default function AppUpdateModal() {
                     <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <span>✨ What's New:</span>
                     </span>
-                    <span
-                      style={{
-                        fontSize: '0.66rem',
-                        color: modalStyle.subText,
-                        background: modalStyle.pillBg,
-                        padding: '2px 8px',
-                        borderRadius: '999px',
-                        fontWeight: 600,
-                      }}
-                    >
-                      ↕️ Scroll to view all
-                    </span>
+                    {((state.releaseNotes || '').split('\n').length > 4 || (state.releaseMedia && state.releaseMedia.length > 0)) && (
+                      <span
+                        style={{
+                          fontSize: '0.66rem',
+                          color: modalStyle.subText,
+                          background: modalStyle.pillBg,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        ↕️ Scroll to view all
+                      </span>
+                    )}
                   </div>
 
                   {/* Scroller Box for Notes & Media */}

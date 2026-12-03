@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.126': [
+    'Fixed update header overlap & optimized mobile spacing',
+    'Concept 6 Arc Speedometer Gauge + mini-ring pill',
+  ],
   '1.2.2.125': [
     'Concept 6 Arc Speedometer Gauge In-App Updater',
     'Live MB/s speed, ETA & glowing milestone badges',
