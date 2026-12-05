@@ -11,6 +11,7 @@ const argonLimiter = require("../../utils/argonLimiter");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { isValidVersion, compareVersions } = require("../utils/versionComparator");
+const { escapeRegex, asCleanString, isValidObjectId } = require("../utils/security");
 
 // Safe helper to log audit actions
 async function recordAudit({
@@ -115,20 +116,22 @@ const getUsersDirectory = async (req, res) => {
 
     const query = {};
 
-    if (search) {
-      const sanitized = search.trim();
-      query.$or = [
-        { registrationNumber: { $regex: sanitized, $options: "i" } },
-        { name: { $regex: sanitized, $options: "i" } },
-        { email: { $regex: sanitized, $options: "i" } },
-      ];
+    if (search && typeof search === "string") {
+      const sanitized = escapeRegex(search.trim());
+      if (sanitized) {
+        query.$or = [
+          { registrationNumber: { $regex: sanitized, $options: "i" } },
+          { name: { $regex: sanitized, $options: "i" } },
+          { email: { $regex: sanitized, $options: "i" } },
+        ];
+      }
     }
 
-    if (role && role !== "all") {
+    if (role && typeof role === "string" && role !== "all") {
       query.role = role;
     }
 
-    if (status && status !== "all") {
+    if (status && typeof status === "string" && status !== "all") {
       if (status === "locked") {
         query.$or = [
           { lockUntil: { $gt: new Date() } },
@@ -140,13 +143,13 @@ const getUsersDirectory = async (req, res) => {
       }
     }
 
-    if (hostel && hostel !== "all") {
+    if (hostel && typeof hostel === "string" && hostel !== "all") {
       query.hostel = hostel;
     }
 
     const [rawUsers, total, totalLockedCount, config] = await Promise.all([
       User.find(query)
-        .select("-password") // STRICT: NEVER expose password hashes
+        .select("-password -resetPasswordToken -resetPasswordExpiresAt -resetPasswordHistory -pendingResetEmail -pendingResetOtp -pendingResetOtpExpiresAt")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -297,12 +300,23 @@ const updateUserProfile = async (req, res) => {
       deviceLimit,
     } = req.body;
 
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid userId format" });
+    }
+
     const user = await User.findById(userId);
 
     if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found",
+      });
+    }
+
+    if (req.isDelegatedSubAdmin && (user.role === "superadmin" || role === "superadmin")) {
+      return res.status(403).json({
+        success: false,
+        message: "Delegated sub-admins cannot modify or promote Super Admin accounts.",
       });
     }
 
@@ -355,13 +369,19 @@ const updateUserProfile = async (req, res) => {
       changes.password = "updated_and_rehashed";
     }
 
-    if (accountStatus && ["active", "locked", "deactivated", "suspended"].includes(accountStatus)) {
+    if (accountStatus && ["active", "deactivated", "suspended"].includes(accountStatus)) {
       if (user.accountStatus !== accountStatus) {
         changes.accountStatus = { from: user.accountStatus, to: accountStatus };
         user.accountStatus = accountStatus;
         if (accountStatus === "active") {
           user.failedLoginAttempts = 0;
           user.lockUntil = null;
+        } else {
+          user.sessionsRevokedAt = new Date();
+          await Session.updateMany(
+            { userId: user._id, status: "active" },
+            { $set: { status: "revoked", revokedAt: new Date() } }
+          ).catch(() => {});
         }
       }
     }
@@ -468,8 +488,7 @@ const updateUserProfile = async (req, res) => {
     console.error("updateUserProfile error:", error);
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to update profile",
-      error: error.message,
+      message: "Failed to update profile",
     });
   }
 };
@@ -649,8 +668,12 @@ const resetUserPassword = async (req, res) => {
     const { userId } = req.params;
     const { newPassword, adminPassword } = req.body;
 
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid userId format" });
+    }
+
     // Verify Admin re-authentication password for sensitive password reset action
-    if (!adminPassword) {
+    if (!adminPassword || typeof adminPassword !== "string") {
       return res.status(400).json({
         success: false,
         message: "Super Admin re-authentication password is required for security verification.",
@@ -687,7 +710,14 @@ const resetUserPassword = async (req, res) => {
       });
     }
 
-    if (!newPassword || newPassword.length < 6) {
+    if (req.isDelegatedSubAdmin && user.role === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Delegated sub-admins cannot reset a Super Admin password.",
+      });
+    }
+
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6) {
       return res.status(400).json({
         success: false,
         message: "New password must be at least 6 characters long",
@@ -1134,10 +1164,20 @@ const flushUserAccount = async (req, res) => {
 const deleteUserAccount = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid userId format" });
+    }
     const user = await User.findById(userId);
 
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (req.isDelegatedSubAdmin && user.role === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Delegated sub-admins cannot delete a Super Admin account.",
+      });
     }
 
     const currentAdminId = String(req.user?.id || req.user?._id || "");
@@ -1214,7 +1254,6 @@ const deleteUserAccount = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to delete user account",
-      error: error.message,
     });
   }
 };
@@ -1224,13 +1263,13 @@ const deleteUserAccount = async (req, res) => {
 const getSuperAdminSelfProfile = async (req, res) => {
   try {
     const adminId = req.user?.id || req.user?._id || req.superAdminUser?._id;
-    const admin = await User.findById(adminId).select("-password").lean();
+    const admin = await User.findById(adminId).select("-password -resetPasswordToken -resetPasswordExpiresAt -resetPasswordHistory").lean();
     if (!admin) {
       return res.status(404).json({ success: false, message: "Admin profile not found" });
     }
     return res.status(200).json({ success: true, admin });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Failed to fetch admin profile", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to fetch admin profile" });
   }
 };
 
@@ -1245,15 +1284,16 @@ const updateSuperAdminSelfProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: "Admin account not found" });
     }
 
-    if (newPassword) {
-      if (newPassword.length < 6) {
+    if (newPassword !== undefined && newPassword !== "") {
+      if (typeof newPassword !== "string" || newPassword.length < 6) {
         return res.status(400).json({ success: false, message: "New password must be at least 6 characters long." });
       }
-      if (currentPassword) {
-        const matches = await Argon.verify(admin.password, currentPassword);
-        if (!matches) {
-          return res.status(400).json({ success: false, message: "Current password does not match." });
-        }
+      if (!currentPassword || typeof currentPassword !== "string") {
+        return res.status(400).json({ success: false, message: "Current password is required to set a new password." });
+      }
+      const matches = await Argon.verify(admin.password, currentPassword);
+      if (!matches) {
+        return res.status(400).json({ success: false, message: "Current password does not match." });
       }
       admin.password = await Argon.hash(newPassword);
     }
@@ -1319,21 +1359,23 @@ const getSessionsDirectory = async (req, res) => {
 
     const query = {};
 
-    if (status && status !== "all") {
+    if (status && typeof status === "string" && status !== "all") {
       query.status = status;
     }
 
-    if (deviceType && deviceType !== "all") {
+    if (deviceType && typeof deviceType === "string" && deviceType !== "all") {
       query.deviceType = deviceType;
     }
 
-    if (search) {
-      const sanitized = search.trim();
-      query.$or = [
-        { registrationNumber: { $regex: sanitized, $options: "i" } },
-        { deviceNickname: { $regex: sanitized, $options: "i" } },
-        { ip: { $regex: sanitized, $options: "i" } },
-      ];
+    if (search && typeof search === "string") {
+      const sanitized = escapeRegex(search.trim());
+      if (sanitized) {
+        query.$or = [
+          { registrationNumber: { $regex: sanitized, $options: "i" } },
+          { deviceNickname: { $regex: sanitized, $options: "i" } },
+          { ip: { $regex: sanitized, $options: "i" } },
+        ];
+      }
     }
 
     const [sessions, total] = await Promise.all([
@@ -1955,21 +1997,23 @@ const getAuditLogs = async (req, res) => {
 
     const query = {};
 
-    if (action && action !== "all") {
+    if (action && typeof action === "string" && action !== "all") {
       query.action = action;
     }
 
-    if (outcome && outcome !== "all") {
+    if (outcome && typeof outcome === "string" && outcome !== "all") {
       query.outcome = outcome;
     }
 
-    if (search) {
-      const sanitized = search.trim();
-      query.$or = [
-        { adminRegistrationNumber: { $regex: sanitized, $options: "i" } },
-        { targetIdentifier: { $regex: sanitized, $options: "i" } },
-        { summary: { $regex: sanitized, $options: "i" } },
-      ];
+    if (search && typeof search === "string") {
+      const sanitized = escapeRegex(search.trim());
+      if (sanitized) {
+        query.$or = [
+          { adminRegistrationNumber: { $regex: sanitized, $options: "i" } },
+          { targetIdentifier: { $regex: sanitized, $options: "i" } },
+          { summary: { $regex: sanitized, $options: "i" } },
+        ];
+      }
     }
 
     if (from || to) {
@@ -2001,7 +2045,6 @@ const getAuditLogs = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch audit logs",
-      error: error.message,
     });
   }
 };
@@ -2023,7 +2066,7 @@ const provisionUser = async (req, res) => {
     } = req.body;
 
     // 1. Enforce admin re-authentication password
-    if (!adminPassword) {
+    if (!adminPassword || typeof adminPassword !== "string") {
       return res.status(400).json({
         success: false,
         message: "Super Admin re-authentication password is required.",
@@ -2085,10 +2128,17 @@ const provisionUser = async (req, res) => {
 
     // Validate role against User schema enum
     const validRoles = User.schema.path("role").enumValues || [];
-    if (!role || !validRoles.includes(role)) {
+    if (!role || typeof role !== "string" || !validRoles.includes(role)) {
       return res.status(400).json({
         success: false,
         message: `Invalid role '${role}'. Allowed roles: ${validRoles.join(", ")}`,
+      });
+    }
+
+    if (req.isDelegatedSubAdmin && role === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Delegated sub-admins cannot provision a Super Admin account.",
       });
     }
 
@@ -2350,12 +2400,22 @@ const updateMaintenanceConfig = async (req, res) => {
 const impersonateUser = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid userId format" });
+    }
 
     const targetUser = await User.findById(userId);
     if (!targetUser) {
       return res.status(404).json({
         success: false,
         message: "Target user not found",
+      });
+    }
+
+    if (req.isDelegatedSubAdmin && (targetUser.role === "superadmin" || targetUser.isDelegatedSubAdmin)) {
+      return res.status(403).json({
+        success: false,
+        message: "Delegated sub-admins cannot impersonate Super Admin or delegated admin accounts.",
       });
     }
 
@@ -2699,6 +2759,21 @@ const updateSuperAdminAppVersionConfig = async (req, res) => {
         };
       }
 
+      if (
+        typeof ota.currentBundleVersion === "string" &&
+        ota.currentBundleVersion.trim() &&
+        !isValidVersion(ota.currentBundleVersion.trim())
+      ) {
+        return res.status(400).json({ success: false, message: "Invalid OTA currentBundleVersion format." });
+      }
+
+      if (typeof ota.bundleUrl === "string" && ota.bundleUrl.trim()) {
+        const trimmedBundleUrl = ota.bundleUrl.trim();
+        if (!/^(https?:\/\/|\/)/i.test(trimmedBundleUrl)) {
+          return res.status(400).json({ success: false, message: "OTA bundleUrl must be an http://, https://, or relative / path." });
+        }
+      }
+
       // If version is changing, archive current version to rollbackHistory
       if (
         ota.currentBundleVersion &&
@@ -2774,18 +2849,18 @@ const updateSuperAdminAppVersionConfig = async (req, res) => {
 const testPilotUserEligibility = async (req, res) => {
   try {
     const { registrationNumber } = req.body;
-    if (!registrationNumber) {
+    if (!registrationNumber || typeof registrationNumber !== "string") {
       return res.status(400).json({ success: false, message: "registrationNumber is required" });
     }
 
-    const cleanReg = String(registrationNumber).trim().toUpperCase();
+    const cleanReg = registrationNumber.trim().toUpperCase();
     const config = await SystemConfig.getEffectiveConfig();
     const appVersionConfig = config.appVersion || {};
     const pilotConfig = config.pilotTesting || {};
 
     // Check if user is registered in the system
     const student = await User.findOne({
-      registrationNumber: { $regex: new RegExp(`^${cleanReg}$`, "i") },
+      registrationNumber: { $regex: new RegExp(`^${escapeRegex(cleanReg)}$`, "i") },
     }).select("name role hostel roomNumber registrationNumber email accountStatus");
 
     let activeSessionIp = null;
@@ -2854,10 +2929,15 @@ const testPilotUserEligibility = async (req, res) => {
       pilotVersion,
       updateWillTrigger,
       reason,
-      pilotConfig,
+      pilotConfig: {
+        enabled: isPilotActive,
+        isSuspended: isPilotSuspended,
+        version: pilotConfig.version,
+        targetCount: pilotTargets.length,
+      },
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: "Failed to check pilot user eligibility" });
   }
 };
 
@@ -3216,7 +3296,7 @@ async function updateMessNotificationSchedule(req, res) {
       return null;
     };
 
-    if (workingDays && typeof workingDays === "object") {
+    if (workingDays && typeof workingDays === "object" && !Array.isArray(workingDays)) {
       const err = validateScheduleSlots(workingDays, "workingDays");
       if (err) return res.status(400).json({ success: false, message: err });
       config.messNotificationConfig.workingDays = {
@@ -3225,7 +3305,7 @@ async function updateMessNotificationSchedule(req, res) {
       };
     }
 
-    if (sundayAndHolidays && typeof sundayAndHolidays === "object") {
+    if (sundayAndHolidays && typeof sundayAndHolidays === "object" && !Array.isArray(sundayAndHolidays)) {
       const err = validateScheduleSlots(sundayAndHolidays, "sundayAndHolidays");
       if (err) return res.status(400).json({ success: false, message: err });
       config.messNotificationConfig.sundayAndHolidays = {
@@ -3267,11 +3347,11 @@ async function updateMessNotificationSchedule(req, res) {
     }
 
     if (Array.isArray(req.body.targetBlocks)) {
-      config.messNotificationConfig.targetBlocks = req.body.targetBlocks;
+      config.messNotificationConfig.targetBlocks = req.body.targetBlocks.filter((b) => typeof b === "string" && b.trim()).map((b) => b.trim());
     }
 
     if (Array.isArray(req.body.targetRoles)) {
-      config.messNotificationConfig.targetRoles = req.body.targetRoles;
+      config.messNotificationConfig.targetRoles = req.body.targetRoles.filter((r) => typeof r === "string" && r.trim()).map((r) => r.trim());
     }
 
     config.updatedBy = req.user?.id || req.user?.registrationNumber || "superadmin";
@@ -3380,8 +3460,12 @@ async function purgeMessNotificationDispatches(req, res) {
       return res.status(403).json({ success: false, message: "Access denied." });
     }
     const { dateStr } = req.query;
+    const cleanDateStr = typeof dateStr === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim()) ? dateStr.trim() : null;
+    if (dateStr !== undefined && !cleanDateStr) {
+      return res.status(400).json({ success: false, message: "Invalid dateStr format. Expected YYYY-MM-DD." });
+    }
     const MessNotificationDispatch = require("../models/messNotificationDispatch.model");
-    const filter = dateStr ? { dateStr } : {};
+    const filter = cleanDateStr ? { dateStr: cleanDateStr } : {};
     const result = await MessNotificationDispatch.deleteMany(filter);
 
     await recordAudit({
@@ -3702,8 +3786,8 @@ async function getDeviceRegistryDirectory(req, res) {
     ).catch(() => {});
 
     const query = {};
-    if (search.trim()) {
-      const regex = new RegExp(search.trim(), "i");
+    if (typeof search === "string" && search.trim()) {
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
       query.$or = [
         { studentName: regex },
         { regNo: regex },
@@ -3713,7 +3797,7 @@ async function getDeviceRegistryDirectory(req, res) {
         { appVersion: regex },
       ];
     }
-    if (platform) query.platform = platform;
+    if (platform && typeof platform === "string") query.platform = platform;
     if (isMuted !== undefined) query.isMuted = isMuted === "true";
     if (isActive !== undefined) query.isActive = isActive === "true";
 
@@ -3728,7 +3812,7 @@ async function getDeviceRegistryDirectory(req, res) {
     const skip = (p - 1) * l;
 
     const [devices, total, totalAndroid, latestCount, outdatedCount] = await Promise.all([
-      DeviceRegistry.find(query).sort({ lastSeenAt: -1 }).skip(skip).limit(l).lean(),
+      DeviceRegistry.find(query).select("-pushToken -webPushSubscription").sort({ lastSeenAt: -1 }).skip(skip).limit(l).lean(),
       DeviceRegistry.countDocuments(query),
       DeviceRegistry.countDocuments({ isActive: true, platform: "android" }),
       DeviceRegistry.countDocuments({ isActive: true, platform: "android", appVersion: latestVersion }),
@@ -3761,7 +3845,7 @@ async function getDeviceRegistryDirectory(req, res) {
       },
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Failed to fetch device registry", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to fetch device registry" });
   }
 }
 
@@ -3775,14 +3859,14 @@ async function toggleDeviceMuteStatus(req, res) {
     const { deviceId } = req.params;
     const { isMuted, reason = "" } = req.body;
 
-    const device = await DeviceRegistry.findOne({ deviceId });
+    const device = await DeviceRegistry.findOne({ deviceId }).select("-pushToken -webPushSubscription");
     if (!device) {
       return res.status(404).json({ success: false, message: "Device not found in registry" });
     }
 
     const nextMuted = isMuted !== undefined ? Boolean(isMuted) : !device.isMuted;
     device.isMuted = nextMuted;
-    if (reason) device.mutedReason = reason;
+    if (typeof reason === "string" && reason) device.mutedReason = reason.trim().slice(0, 300);
     await device.save();
 
     await recordAudit({
@@ -3791,7 +3875,7 @@ async function toggleDeviceMuteStatus(req, res) {
       targetType: "DEVICE",
       targetIdentifier: deviceId,
       summary: `${nextMuted ? "Muted" : "Unmuted"} mess notifications for student ${device.studentName || device.regNo || deviceId}`,
-      details: { deviceId, isMuted: nextMuted, reason },
+      details: { deviceId, isMuted: nextMuted, reason: device.mutedReason || "" },
     });
 
     return res.status(200).json({
@@ -3800,7 +3884,7 @@ async function toggleDeviceMuteStatus(req, res) {
       device,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Failed to toggle device mute status", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to toggle device mute status" });
   }
 }
 
@@ -3860,7 +3944,7 @@ async function pingSingleDevice(req, res) {
       result,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Failed to ping single device", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to ping single device" });
   }
 }
 
@@ -3876,11 +3960,15 @@ async function pingBatchDevices(req, res) {
     const { broadcastMealReminder } = require("../services/messReminderScheduler");
     const { deviceIds = [], slotKey = "breakfast", targetDay, customTitle, customBody } = req.body;
 
-    if (!Array.isArray(deviceIds) || deviceIds.length === 0) {
-      return res.status(400).json({ success: false, message: "deviceIds array is required" });
+    const cleanDeviceIds = Array.isArray(deviceIds)
+      ? deviceIds.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim())
+      : [];
+
+    if (cleanDeviceIds.length === 0) {
+      return res.status(400).json({ success: false, message: "deviceIds array of valid strings is required" });
     }
 
-    const devices = await DeviceRegistry.find({ deviceId: { $in: deviceIds } }).lean();
+    const devices = await DeviceRegistry.find({ deviceId: { $in: cleanDeviceIds } }).select("-pushToken -webPushSubscription").lean();
     if (!devices.length) {
       return res.status(404).json({ success: false, message: "No matching target devices found" });
     }

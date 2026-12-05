@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/auth.middleware");
+const requireSuperAdmin = require("../middleware/superAdmin.middleware");
 const {
   createTicket,
   getTickets,
@@ -33,7 +34,7 @@ router.delete("/tickets/:ticketId/flush", flushChatTicket);
 router.post("/tickets/:ticketId/rating", rateTicket);
 
 // Super Admin Dev Chat Notification Controls
-router.get("/notifications/config", getChatNotificationConfig);
-router.patch("/notifications/config", updateChatNotificationConfig);
+router.get("/notifications/config", requireSuperAdmin, getChatNotificationConfig);
+router.patch("/notifications/config", requireSuperAdmin, updateChatNotificationConfig);
 
 module.exports = router;

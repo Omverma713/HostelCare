@@ -1,5 +1,6 @@
 const brevo = require("@getbrevo/brevo");
 const nodemailer = require("nodemailer");
+const { escapeHtml } = require("./security");
 
 /**
  * Creates and returns a Nodemailer transporter based on available environment variables.
@@ -221,35 +222,35 @@ async function sendFeedbackNotificationToAdmin({
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 24px; border-collapse: collapse;">
                 <tr>
                   <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #94a3b8; font-size: 14px; width: 120px;">Sender Name</td>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #f8fafc; font-size: 14px; font-weight: 600;">${name}</td>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #f8fafc; font-size: 14px; font-weight: 600;">${escapeHtml(name)}</td>
                 </tr>
                 <tr>
                   <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #94a3b8; font-size: 14px;">Sender Email</td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #38bdf8; font-size: 14px; font-weight: 600;">
-                    <a href="mailto:${email}" style="color: #38bdf8; text-decoration: none;">${email}</a>
+                    <a href="mailto:${escapeHtml(email)}" style="color: #38bdf8; text-decoration: none;">${escapeHtml(email)}</a>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #94a3b8; font-size: 14px;">Subject</td>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #f8fafc; font-size: 14px; font-weight: 600;">${subject}</td>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #f8fafc; font-size: 14px; font-weight: 600;">${escapeHtml(subject)}</td>
                 </tr>
                 ${ipAddress ? `
                 <tr>
                   <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #94a3b8; font-size: 14px;">IP Address</td>
-                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #64748b; font-size: 13px; font-family: monospace;">${ipAddress}</td>
+                  <td style="padding: 10px 0; border-bottom: 1px solid #334155; color: #64748b; font-size: 13px; font-family: monospace;">${escapeHtml(ipAddress)}</td>
                 </tr>` : ""}
               </table>
 
               <!-- Message Details -->
               <div style="margin-bottom: 28px;">
                 <div style="color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Feedback Message:</div>
-                <div style="background-color: #0f172a; border-left: 4px solid #6366f1; border-radius: 0 8px 8px 0; padding: 18px; color: #f1f5f9; font-size: 15px; line-height: 1.6; white-space: pre-wrap;">${message}</div>
+                <div style="background-color: #0f172a; border-left: 4px solid #6366f1; border-radius: 0 8px 8px 0; padding: 18px; color: #f1f5f9; font-size: 15px; line-height: 1.6; white-space: pre-wrap;">${escapeHtml(message)}</div>
               </div>
 
               <!-- Reply Action Button -->
               <div style="text-align: center; margin-top: 32px;">
-                <a href="mailto:${email}?subject=Re: [HostelCare] ${encodeURIComponent(subject)}" style="display: inline-block; background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: #ffffff; font-weight: 600; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);">
-                  ✉️ Reply to ${name}
+                <a href="mailto:${escapeHtml(email)}?subject=Re: [HostelCare] ${encodeURIComponent(subject)}" style="display: inline-block; background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: #ffffff; font-weight: 600; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);">
+                  ✉️ Reply to ${escapeHtml(name)}
                 </a>
               </div>
             </td>
@@ -321,7 +322,7 @@ async function sendFeedbackAcknowledgmentToVisitor({
               </div>
               <h1 style="margin: 0 0 8px 0; color: #ffffff; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">We Received Your Feedback!</h1>
               <p style="margin: 0; color: #e0e7ff; font-size: 15px; line-height: 1.5; max-width: 440px; margin: 0 auto;">
-                Hi <strong>${name}</strong>, thank you for sharing your thoughts with the HostelCare team.
+                Hi <strong>${escapeHtml(name)}</strong>, thank you for sharing your thoughts with the HostelCare team.
               </p>
             </td>
           </tr>
@@ -342,7 +343,7 @@ async function sendFeedbackAcknowledgmentToVisitor({
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 14px;">
                   <tr>
                     <td style="padding: 6px 0; color: #64748b; width: 100px;">Topic:</td>
-                    <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${category}</td>
+                    <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${escapeHtml(category)}</td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Rating:</td>

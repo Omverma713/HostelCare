@@ -9,15 +9,25 @@ const authMiddleware = require("../middleware/auth.middleware");
 
 const router = express.Router();
 
-// Optional Auth Middleware: decodes token if present, but does not block visitors
-const optionalAuthMiddleware = (req, res, next) => {
+// Optional Auth Middleware: decodes token if present and verifies account status/revocation
+const optionalAuthMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
       if (token && process.env.JWT_SECRET) {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
+        if (decoded && !decoded.purpose && decoded.id) {
+          const User = require("../models/user.model");
+          const dbUser = await User.findById(decoded.id).select("role accountStatus sessionsRevokedAt").lean();
+          if (
+            dbUser &&
+            dbUser.accountStatus === "active" &&
+            (!dbUser.sessionsRevokedAt || !decoded.iat || decoded.iat * 1000 >= new Date(dbUser.sessionsRevokedAt).getTime())
+          ) {
+            req.user = { ...decoded, role: dbUser.role };
+          }
+        }
       }
     }
   } catch {
@@ -41,9 +51,9 @@ const feedbackLimiter = rateLimit({
 // Public / Authenticated route to submit feedback
 router.post("/", feedbackLimiter, optionalAuthMiddleware, submitFeedback);
 
-// Admin route to view all feedback (Superintendent / Admin only)
+// Admin route to view all feedback (Superintendent / Chief Hostel Warden / Super Admin only)
 router.get("/", authMiddleware, (req, res, next) => {
-  if (req.user && (req.user.role === "superintendent" || req.user.role === "warden")) {
+  if (req.user && ["superintendent", "chiefHostelWarden", "superadmin"].includes(req.user.role)) {
     return next();
   }
   return res.status(403).json({

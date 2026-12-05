@@ -45,68 +45,55 @@ const getAppVersionStatus = async (req, res) => {
       targetedRegistrationNumbers: [],
     };
 
-    // 1. Extract requester identity from query params, decoded JWT, or IP tracker
-    let clientRegistrationNumber = (
-      req.query.registrationNumber ||
-      req.query.regNo ||
-      req.query.username ||
-      ""
-    ).toString().trim().toUpperCase() || null;
-    let clientRole = req.query.role ? String(req.query.role).trim().toLowerCase() : null;
-    let clientHostel = req.query.hostel ? String(req.query.hostel).trim().toLowerCase() : null;
-
+    // 1. Extract requester identity ONLY from a cryptographically verified JWT or verified IP tracker
+    // (Never trust unverified jwt.decode() or raw query params for pilot targeting or DeviceRegistry writes)
+    let clientRegistrationNumber = null;
+    let clientRole = null;
+    let clientHostel = null;
     let tokenUserId = null;
+    let isJwtVerified = false;
+
     const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
+    if (authHeader && authHeader.startsWith("Bearer ") && process.env.JWT_SECRET) {
       const token = authHeader.substring(7).trim();
       try {
-        const decoded = jwt.decode(token);
-        if (decoded) {
-          if (decoded.id || decoded._id) {
-            tokenUserId = decoded.id || decoded._id;
-          }
-          if (!clientRegistrationNumber && (decoded.registrationNumber || decoded.regNo || decoded.username)) {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded && !decoded.purpose && (decoded.id || decoded._id)) {
+          isJwtVerified = true;
+          tokenUserId = decoded.id || decoded._id;
+          if (decoded.registrationNumber || decoded.regNo || decoded.username) {
             clientRegistrationNumber = String(decoded.registrationNumber || decoded.regNo || decoded.username).trim().toUpperCase();
             recordClientIdentity(req.ip, clientRegistrationNumber);
           }
-          if (!clientRole && decoded.role) {
+          if (decoded.role) {
             clientRole = String(decoded.role).trim().toLowerCase();
           }
-          if (!clientHostel && decoded.hostel) {
+          if (decoded.hostel) {
             clientHostel = String(decoded.hostel).trim().toLowerCase();
           }
         }
       } catch (e) {
-        // Safe ignore token decode error
+        // Invalid/expired token — fall back to unauthenticated public check
       }
     }
 
-    // Fallback: If older APK client (like v1.2.2.0) did not send auth header/regNo, check IP tracker!
+    // Fallback: If older APK client (like v1.2.2.0) did not send auth header, check verified IP tracker
     if (!clientRegistrationNumber) {
-      const ip = req.ip || req.headers["x-forwarded-for"] || req.socket?.remoteAddress;
+      const ip = req.ip || req.socket?.remoteAddress;
       const detectedReg = getClientIdentityByIp(ip);
       if (detectedReg) {
         clientRegistrationNumber = detectedReg;
       }
     }
 
-    // Auto-Sync device appVersion in DeviceRegistry whenever an app checks for updates
-    if (currentVersion && (tokenUserId || clientRegistrationNumber)) {
+    // Auto-Sync device appVersion in DeviceRegistry ONLY when backed by a verified JWT userId
+    if (currentVersion && isJwtVerified && tokenUserId) {
       try {
         const DeviceRegistry = require("../models/deviceRegistry.model");
-        const orConditions = [];
-        if (tokenUserId) orConditions.push({ userId: tokenUserId });
-        if (clientRegistrationNumber) {
-          orConditions.push({
-            regNo: { $regex: new RegExp("^" + clientRegistrationNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i") },
-          });
-        }
-        if (orConditions.length > 0) {
-          DeviceRegistry.updateMany(
-            { isActive: true, $or: orConditions },
-            { $set: { appVersion: currentVersion, lastSeenAt: new Date() } }
-          ).catch(() => {});
-        }
+        DeviceRegistry.updateMany(
+          { isActive: true, userId: tokenUserId },
+          { $set: { appVersion: String(currentVersion).trim(), lastSeenAt: new Date() } }
+        ).catch(() => {});
       } catch (_) {}
     }
 
@@ -332,10 +319,10 @@ const getAppVersionStatus = async (req, res) => {
       checkedAt: new Date().toISOString(),
     });
   } catch (error) {
+    console.error("[appVersion] getAppVersionStatus error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve app version configuration",
-      error: error.message,
     });
   }
 };
@@ -397,10 +384,10 @@ const downloadLatestApk = async (req, res) => {
       message: "Release APK file not found on server.",
     });
   } catch (error) {
+    console.error("[appVersion] downloadLatestApk error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to serve APK download",
-      error: error.message,
     });
   }
 };
@@ -479,10 +466,10 @@ const downloadLatestOtaBundle = async (req, res) => {
       message: "No OTA bundle file found on server or repository. Please package an OTA bundle using `npm run build:ota`.",
     });
   } catch (error) {
+    console.error("[appVersion] downloadLatestOtaBundle error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to serve OTA bundle download",
-      error: error.message,
     });
   }
 };

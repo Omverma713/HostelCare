@@ -45,8 +45,8 @@ const requireSuperAdmin = async (req, res, next) => {
       const isTimeValid = isIndefinite || (dbUser.delegationExpiresAt && new Date(dbUser.delegationExpiresAt) > new Date());
 
       if (isTimeValid) {
-        // Block delegated sub-admins from managing delegations (only Master Super Admin can delegate powers)
-        const checkPath = (req.baseUrl || "") + (req.path || "") + (req.originalUrl || "");
+        // Use strictly route path without query string to prevent ?/mess- scope bypasses
+        const checkPath = (req.baseUrl || "") + (req.path || "");
         if (checkPath.toLowerCase().includes("/delegations")) {
           return res.status(403).json({
             success: false,
@@ -61,16 +61,16 @@ const requireSuperAdmin = async (req, res, next) => {
           : ["all"];
         req.delegationTitle = dbUser.delegationTitle || "Acting Sub-Admin";
 
-        // Granular Feature Scope Enforcement
+        // Granular Feature Scope Enforcement (deny-by-default for unmatched paths)
         if (!req.delegationScopes.includes("all")) {
           const lowerPath = checkPath.toLowerCase();
           let requiredScope = null;
 
           if (lowerPath.includes("/mess-") || lowerPath.includes("/simulate-autofire") || lowerPath.includes("/rearm-mess-slot")) {
             requiredScope = "messalerts";
-          } else if (lowerPath.includes("/notifications/send") || lowerPath.includes("/notifications/history") || lowerPath.includes("/broadcast-custom-mess-alert")) {
+          } else if (lowerPath.includes("/notifications") || lowerPath.includes("/broadcast-custom-mess-alert")) {
             requiredScope = "notifications";
-          } else if (lowerPath.includes("/users")) {
+          } else if (lowerPath.includes("/users") || lowerPath.includes("/password-resets")) {
             requiredScope = "users";
           } else if (lowerPath.includes("/sessions") || lowerPath.includes("/device-registry")) {
             requiredScope = "sessions";
@@ -78,7 +78,7 @@ const requireSuperAdmin = async (req, res, next) => {
             requiredScope = "notices";
           } else if (lowerPath.includes("/maintenance")) {
             requiredScope = "maintenance";
-          } else if (lowerPath.includes("/system-config")) {
+          } else if (lowerPath.includes("/system-config") || lowerPath.includes("/config")) {
             requiredScope = "limits";
           } else if (lowerPath.includes("/app-version")) {
             requiredScope = "appversion";
@@ -86,11 +86,18 @@ const requireSuperAdmin = async (req, res, next) => {
             requiredScope = "pilottesting";
           } else if (lowerPath.includes("/audit-logs")) {
             requiredScope = "audit";
-          } else if (lowerPath.includes("/overview")) {
+          } else if (lowerPath.includes("/overview") || lowerPath.includes("/cbt")) {
             requiredScope = "overview";
+          } else if (lowerPath.endsWith("/me") || lowerPath.includes("/me/")) {
+            requiredScope = "__self__";
+          } else {
+            return res.status(403).json({
+              success: false,
+              message: "Forbidden: Sub-admin access denied for this endpoint.",
+            });
           }
 
-          if (requiredScope && !req.delegationScopes.includes(requiredScope)) {
+          if (requiredScope !== "__self__" && !req.delegationScopes.includes(requiredScope)) {
             return res.status(403).json({
               success: false,
               message: `Forbidden: Your sub-admin privileges do not include access to the '${requiredScope}' feature module.`,
@@ -121,7 +128,6 @@ const requireSuperAdmin = async (req, res, next) => {
     return res.status(500).json({
       success: false,
       message: "Failed to verify Super Admin authorization",
-      error: error.message,
     });
   }
 };

@@ -53,7 +53,7 @@ const passwordResetLimiter = rateLimit({
   message: { success: false, message: "Too many password reset requests. Please wait 15 minutes." },
 });
 
-router.post("/activate", activateUser);
+router.post("/activate", sensitiveActionLimiter, activateUser);
 router.post("/login", loginLimiter, loggedInUser);
 router.post("/forgot-password", passwordResetLimiter, forgotPassword);
 router.post("/forgot-password/verify-campus", passwordResetLimiter, forgotPasswordWithCampusVerification);
@@ -86,7 +86,7 @@ router.get("/active-notice", async (req, res) => {
     const notice = await GlobalNotice.findOne({ isActive: true }).sort({ createdAt: -1 }).lean();
     return res.status(200).json({ success: true, notice: notice || null });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Failed to fetch active notice", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to fetch active notice" });
   }
 });
 

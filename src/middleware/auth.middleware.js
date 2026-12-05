@@ -49,6 +49,14 @@ const authMiddleware = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    // Reject purpose-scoped tokens (e.g., password_reset) and require user id claim
+    if (decoded.purpose || !decoded.id) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or non-session authentication token",
+      });
+    }
+
     // 1. Check if token contains a sessionId (session-aware token)
     if (decoded.sessionId) {
       const session = await Session.findOne({ sessionId: decoded.sessionId });
@@ -217,7 +225,6 @@ const authMiddleware = async (req, res, next) => {
     return res.status(401).json({
       success: false,
       message: "Failed to authenticate user",
-      error: error.message,
     });
   }
 };

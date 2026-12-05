@@ -842,11 +842,11 @@ const uploadAndProcessTimetableFile = async (req, res) => {
         }
       }
 
-      if (!textToParse && fileData && (fileType?.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(fileName || ""))) {
+      if (!textToParse && process.env.OCR_SPACE_API_KEY && fileData && (fileType?.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(fileName || ""))) {
         try {
           console.log(`[ACADEMIC_OCR] Falling back to OCR.space engine: ${fileName || "uploaded-image"}`);
           const ocrFormData = new URLSearchParams();
-          ocrFormData.append("apikey", "K88647588888957");
+          ocrFormData.append("apikey", process.env.OCR_SPACE_API_KEY);
           const formattedBase64 = fileData.startsWith("data:") ? fileData : `data:${fileType || "image/png"};base64,${fileData}`;
           ocrFormData.append("base64Image", formattedBase64);
           ocrFormData.append("language", "eng");

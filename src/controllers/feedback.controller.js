@@ -19,39 +19,40 @@ function isValidEmail(email) {
  */
 const submitFeedback = async (req, res) => {
   try {
-    const { name, email, role, rating, category, subject, message } = req.body;
+    const { name, email, rating, category, subject, message } = req.body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
         message: "Name is required.",
       });
     }
 
-    if (!email || !isValidEmail(email)) {
+    if (typeof email !== "string" || !isValidEmail(email)) {
       return res.status(400).json({
         success: false,
         message: "A valid email address is required.",
       });
     }
 
-    if (!message || !message.trim()) {
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Feedback message cannot be empty.",
       });
     }
 
-    const cleanName = name.trim();
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanSubject = (subject && subject.trim()) || "HostelCare Feedback";
-    const cleanMessage = message.trim();
+    const cleanName = name.trim().slice(0, 100);
+    const cleanEmail = email.trim().toLowerCase().slice(0, 160);
+    const cleanSubject = (typeof subject === "string" && subject.trim() ? subject.trim() : "HostelCare Feedback").slice(0, 160);
+    const cleanMessage = message.trim().slice(0, 3000);
     const parsedRating = Math.max(1, Math.min(5, parseInt(rating, 10) || 5));
-    const cleanCategory = category || "Suggestion";
+    const validCategories = ["Bug Report", "Feature Request", "UI/UX", "Performance", "Suggestion", "Other"];
+    const cleanCategory = typeof category === "string" && validCategories.includes(category.trim()) ? category.trim() : "Suggestion";
 
-    // Supported roles matching feedback model enum
+    // Never allow unauthenticated callers to spoof privileged staff/admin roles
     const validRoles = ["visitor", "student", "caretaker", "warden", "superintendent", "chiefHostelWarden", "superadmin"];
-    const rawRole = String((req.user && req.user.role) || role || "visitor").trim();
+    const rawRole = req.user && req.user.role ? String(req.user.role).trim() : "visitor";
     const userRole = validRoles.includes(rawRole) ? rawRole : "visitor";
 
     // Ensure userRef is only passed if it is a valid 24-char hex MongoDB ObjectId
@@ -60,11 +61,7 @@ const submitFeedback = async (req, res) => {
       ? new mongoose.Types.ObjectId(String(rawUserId))
       : null;
 
-    const ipAddress =
-      req.headers["x-forwarded-for"] ||
-      req.socket?.remoteAddress ||
-      req.ip ||
-      "";
+    const ipAddress = req.ip || req.socket?.remoteAddress || "";
 
     // 1. Persist feedback to MongoDB database
     const newFeedback = await Feedback.create({
@@ -129,8 +126,10 @@ const submitFeedback = async (req, res) => {
 const getAllFeedback = async (req, res) => {
   try {
     const feedbackList = await Feedback.find()
+      .select("-ipAddress")
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -141,7 +140,6 @@ const getAllFeedback = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve feedback.",
-      error: error.message,
     });
   }
 };

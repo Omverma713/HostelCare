@@ -15,9 +15,21 @@ const versionCheckLimiter = rateLimit({
   },
 });
 
+// Rate limiter for APK / OTA bundle downloads (30 downloads per 15 minutes per IP)
+const downloadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many download requests. Please try again shortly.",
+  },
+});
+
 router.get("/", versionCheckLimiter, getAppVersionStatus);
 router.get("/check", versionCheckLimiter, getAppVersionStatus);
-router.get("/download", downloadLatestApk);
-router.get("/ota-bundle", downloadLatestOtaBundle);
+router.get("/download", downloadLimiter, downloadLatestApk);
+router.get("/ota-bundle", downloadLimiter, downloadLatestOtaBundle);
 
 module.exports = router;

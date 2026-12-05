@@ -58,8 +58,7 @@ const findBystatus = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "due to system failure",
-            error: error.message
+            message: "due to system failure"
         });
     }
 };
@@ -281,12 +280,16 @@ const findingcomplaint = async (req, res) => {
 // POST /api/v1/users/complaints  (user route — has authMiddleware)
 const savingComplaint = async (req, res) => {
     try {
-        if (!req.body || !req.body.department || !req.body.description) {
+        const rawDept = req.body?.department;
+        const rawDesc = req.body?.description;
+        if (typeof rawDept !== "string" || typeof rawDesc !== "string" || !rawDept.trim() || !rawDesc.trim()) {
             return res.status(400).json({
                 success: false,
-                message: "Department and description are required",
+                message: "Department and description must be non-empty strings",
             });
         }
+        const department = rawDept.trim().slice(0, 100);
+        const description = rawDesc.trim().slice(0, 2000);
 
         let studentName = req.user?.name;
         let registrationNo = req.user?.registrationNumber;
@@ -314,8 +317,8 @@ const savingComplaint = async (req, res) => {
             registrationNo: registrationNo || req.user?.registrationNumber || "N/A",
             hostelNo:       hostelNo || "Hostel BH-1",
             roomNo:         roomNo || 302,
-            department:     req.body.department,
-            description:    req.body.description,
+            department,
+            description,
         };
 
         const newComplaint = await Complaint.create(complaintData);
@@ -333,26 +336,44 @@ const savingComplaint = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: error.message || "Failed to save complaint",
+            message: "Failed to save complaint",
         });
     }
 };
 
 // ─── getAllComplaints ─────────────────────────────────────────────────────────
 // GET /api/v1/complaints/Allcomplaints
-// No auth required (existing behavior preserved)
+// Requires auth; students see only their own complaints, hostel staff see their hostel, admins see all
 const getAllComplaints = async (req, res) => {
     try {
         const { page, limit, skip } = getPagination(req.query);
+        const role = req.user?.role;
+        const filter = {};
+
+        if (role === "student") {
+            filter.registrationNo = req.user.registrationNumber;
+        } else if (role === "caretaker" || role === "warden") {
+            const staff = await User.findById(req.user.id).select("hostel").lean();
+            if (staff?.hostel) {
+                filter.hostelNo = staff.hostel;
+            } else {
+                return res.status(200).json({
+                    success: true,
+                    message: "all data fetched below here",
+                    allcomplaint: [],
+                    pagination: { page, limit, total: 0, totalPages: 0 },
+                });
+            }
+        }
 
         const [complaints, total] = await Promise.all([
             Complaint
-                .find()
+                .find(filter)
                 .lean()
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
-            Complaint.estimatedDocumentCount(),
+            Complaint.countDocuments(filter),
         ]);
 
         return res.status(200).json({
@@ -407,8 +428,7 @@ const allComplaintsId = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "due to system maintenance complaint not found",
-            error: error.message
+            message: "due to system maintenance complaint not found"
         });
     }
 };
@@ -553,8 +573,7 @@ const superintendentDashboard = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "due to system failure",
-            error: error.message
+            message: "due to system failure"
         });
     }
 };
@@ -630,8 +649,7 @@ const staffPerformance = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "due to system failure",
-            error: error.message
+            message: "due to system failure"
         });
     }
 };

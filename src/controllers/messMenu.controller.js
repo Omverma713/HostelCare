@@ -9,16 +9,24 @@ const { DEFAULT_MESS_DATA } = require("../constants/defaultMessMenu");
 const getPublicMessMenu = async (req, res) => {
   try {
     const menu = await MessMenu.getActiveMenu();
+    const menuObj = menu && typeof menu.toObject === "function" ? menu.toObject() : menu;
+    if (menuObj && typeof menuObj === "object") {
+      const { lastUpdatedBy, ...safeMenu } = menuObj;
+      return res.status(200).json({
+        success: true,
+        menu: safeMenu,
+      });
+    }
     return res.status(200).json({
       success: true,
-      menu,
+      menu: menuObj,
     });
   } catch (error) {
     console.warn("[MESS_MENU] DB query error, serving bundled fallback:", error.message);
-    // Graceful offline/error fallback with official bundled timetable
+    const { lastUpdatedBy, ...safeFallback } = DEFAULT_MESS_DATA || {};
     return res.status(200).json({
       success: true,
-      menu: DEFAULT_MESS_DATA,
+      menu: safeFallback,
       isFallback: true,
     });
   }
@@ -32,10 +40,10 @@ const updateMessMenu = async (req, res) => {
   try {
     const { title, season, hostel, schedule, guidelines } = req.body;
 
-    if (!schedule || typeof schedule !== "object") {
+    if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid menu payload: 'schedule' object is required.",
+        message: "Invalid menu payload: 'schedule' plain object is required.",
       });
     }
 
@@ -69,7 +77,11 @@ const updateMessMenu = async (req, res) => {
             m.endMinute = Number.isInteger(Number(m.endMinute)) ? Number(m.endMinute) : fallback.endMinute;
             m.items = Array.isArray(m.items) ? m.items.map((s) => String(s).trim()).filter(Boolean) : (fallback.items || []);
             m.dietary = m.dietary || fallback.dietary || "veg";
-            m.options = Array.isArray(m.options) ? m.options : (fallback.options || []);
+            m.options = Array.isArray(m.options)
+              ? m.options
+                  .filter((o) => typeof o === "string" || (o && typeof o === "object" && !Array.isArray(o)))
+                  .map((o) => (typeof o === "string" ? o.trim() : o))
+              : (fallback.options || []);
             m.notes = typeof m.notes === "string" ? m.notes : (fallback.notes || "");
           }
         }
@@ -131,7 +143,6 @@ const updateMessMenu = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to publish mess menu changes.",
-      error: error.message,
     });
   }
 };
@@ -193,7 +204,6 @@ const resetMessMenuToDefault = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to reset mess menu.",
-      error: error.message,
     });
   }
 };

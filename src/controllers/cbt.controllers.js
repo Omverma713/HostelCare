@@ -2,6 +2,7 @@ const SystemConfig = require("../models/systemConfig.model");
 const CbtApplication = require("../models/cbtApplication.model");
 const AuditLog = require("../models/auditLog.model");
 const User = require("../models/user.model");
+const { escapeRegex } = require("../utils/security");
 
 // ─── SUPER ADMIN CONTROLLERS ───────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ const updateCbtConfig = async (req, res) => {
     });
   } catch (error) {
     console.error("updateCbtConfig error:", error);
-    return res.status(500).json({ success: false, message: "Failed to update CBT configuration", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to update CBT configuration" });
   }
 };
 
@@ -92,12 +93,12 @@ const getCbtApplications = async (req, res) => {
     const { status, search, page = 1, limit = 20 } = req.query;
     const query = {};
 
-    if (status && status !== "all") {
+    if (status && typeof status === "string" && status !== "all") {
       query.status = status;
     }
 
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), "i");
+    if (typeof search === "string" && search.trim()) {
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
       query.$or = [
         { name: regex },
         { registrationNumber: regex },
@@ -106,12 +107,14 @@ const getCbtApplications = async (req, res) => {
       ];
     }
 
-    const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (safePage - 1) * safeLimit;
     const [applications, total, totalPending, totalApproved, totalRejected] = await Promise.all([
       CbtApplication.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(parseInt(limit, 10))
+        .limit(safeLimit)
         .lean(),
       CbtApplication.countDocuments(query),
       CbtApplication.countDocuments({ status: "pending" }),
@@ -123,10 +126,10 @@ const getCbtApplications = async (req, res) => {
       success: true,
       applications,
       pagination: {
-        page: parseInt(page, 10),
-        limit: parseInt(limit, 10),
+        page: safePage,
+        limit: safeLimit,
         total,
-        totalPages: Math.ceil(total / parseInt(limit, 10)) || 1,
+        totalPages: Math.ceil(total / safeLimit) || 1,
       },
       stats: {
         totalAll: totalPending + totalApproved + totalRejected,
@@ -137,7 +140,7 @@ const getCbtApplications = async (req, res) => {
     });
   } catch (error) {
     console.error("getCbtApplications error:", error);
-    return res.status(500).json({ success: false, message: "Failed to list CBT applications", error: error.message });
+    return res.status(500).json({ success: false, message: "Failed to list CBT applications" });
   }
 };
 

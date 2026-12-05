@@ -282,14 +282,15 @@ const loggedInUser = async (req, res) => {
       deviceTypeOverride,
     } = req.body;
 
-    if (!registrationNumber || !password) {
+    if (typeof registrationNumber !== "string" || typeof password !== "string" || !registrationNumber.trim() || !password) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
       });
     }
 
-    const user = await User.findOne({ registrationNumber });
+    const cleanReg = registrationNumber.trim();
+    const user = await User.findOne({ registrationNumber: cleanReg });
 
     if (!user) {
       return res.status(401).json({
@@ -427,9 +428,9 @@ const loggedInUser = async (req, res) => {
     // 4a. Same-Device session replacement:
     // If user is logging in again on the same device/browser installation, supersede previous session on that device
     // so repeated logins on the same device do NOT count against the concurrent device limit.
-    if (!isSuperAdmin && installationId) {
+    if (!isSuperAdmin && typeof installationId === "string" && installationId.trim()) {
       await Session.updateMany(
-        { userId: user._id, installationId, status: "active" },
+        { userId: user._id, installationId: installationId.trim(), status: "active" },
         { $set: { status: "expired", revokedAt: new Date(), revokedBy: "device_relogin" } }
       ).catch(() => {});
     }
@@ -695,14 +696,15 @@ const registerPushToken = async (req, res) => {
       });
     }
 
-    if (pushToken) {
+    const validPushToken = typeof pushToken === "string" && pushToken.trim() ? pushToken.trim() : null;
+    if (validPushToken) {
       // Clear this FCM push token from other sessions to avoid multi-session duplication
       await Session.updateMany(
-        { pushToken, _id: { $ne: session._id } },
+        { pushToken: validPushToken, _id: { $ne: session._id } },
         { $set: { pushToken: null, pushProvider: "none" } }
       ).catch(() => {});
 
-      session.pushToken = pushToken;
+      session.pushToken = validPushToken;
       session.pushProvider = "fcm";
     }
 
@@ -727,18 +729,28 @@ const registerPushToken = async (req, res) => {
       const effectiveUserId = req.user.id || req.user._id;
       const fullUser = await User.findById(effectiveUserId).select("name registrationNumber hostelBlock roomNumber role").lean();
 
-      // Compute stable hardware identifier
+      const cleanDeviceId = typeof clientDeviceId === "string" && clientDeviceId.trim() ? clientDeviceId.trim().slice(0, 128) : null;
       const stableDeviceId =
-        clientDeviceId ||
-        (pushToken
-          ? `android-${crypto.createHash("md5").update(pushToken).digest("hex").slice(0, 16)}`
+        cleanDeviceId ||
+        (validPushToken
+          ? `android-${crypto.createHash("md5").update(validPushToken).digest("hex").slice(0, 16)}`
           : webPushSubscription?.endpoint
-          ? `web-${crypto.createHash("md5").update(webPushSubscription.endpoint).digest("hex").slice(0, 16)}`
+          ? `web-${crypto.createHash("md5").update(String(webPushSubscription.endpoint)).digest("hex").slice(0, 16)}`
           : `usr-${effectiveUserId}`);
 
       const detectedPlatform =
-        clientPlatform ||
-        (pushToken ? "android" : webPushSubscription ? "web" : "unknown");
+        typeof clientPlatform === "string" && clientPlatform.trim()
+          ? clientPlatform.trim().slice(0, 32)
+          : (validPushToken ? "android" : webPushSubscription ? "web" : "unknown");
+
+      // Prevent IDOR: refuse overwriting a DeviceRegistry entry owned by a different user
+      const existingDevice = await DeviceRegistry.findOne({ deviceId: stableDeviceId }).select("userId").lean();
+      if (existingDevice && String(existingDevice.userId) !== String(effectiveUserId)) {
+        return res.status(403).json({
+          success: false,
+          message: "Device identifier is already bound to another account.",
+        });
+      }
 
       await DeviceRegistry.findOneAndUpdate(
         { deviceId: stableDeviceId },
@@ -751,14 +763,16 @@ const registerPushToken = async (req, res) => {
             regNo: fullUser?.registrationNumber || req.user.registrationNumber || "",
             hostelBlock: fullUser?.hostelBlock || session.hostelBlock || "",
             roomNumber: fullUser?.roomNumber || session.roomNumber || "",
-            pushToken: pushToken || null,
-            pushProvider: pushToken ? "fcm" : webPushSubscription ? "webpush" : "none",
+            pushToken: validPushToken || null,
+            pushProvider: validPushToken ? "fcm" : webPushSubscription ? "webpush" : "none",
             platform: detectedPlatform,
             webPushSubscription: webPushSubscription || null,
             isActive: true,
             lastSeenAt: new Date(),
-            appVersion: appVersion || "1.0.0",
-            hardwareModel: hardwareModel || (detectedPlatform === "android" ? "Android Device" : "Browser WebPush"),
+            appVersion: typeof appVersion === "string" ? appVersion.trim().slice(0, 32) : "1.0.0",
+            hardwareModel: typeof hardwareModel === "string" && hardwareModel.trim()
+              ? hardwareModel.trim().slice(0, 80)
+              : (detectedPlatform === "android" ? "Android Device" : "Browser WebPush"),
           },
         },
         { upsert: true, new: true }
@@ -952,7 +966,6 @@ const getMyRoomInfo = async (req, res) => {
       roommates: roommates.map((r) => ({
         name: r.name,
         registrationNumber: r.registrationNumber,
-        email: r.email,
       })),
       warden: warden ? { name: warden.name, contact: warden.email } : null,
       caretaker: caretaker ? { name: caretaker.name, contact: caretaker.email } : null,
@@ -961,7 +974,6 @@ const getMyRoomInfo = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch room details",
-      error: error.message,
     });
   }
 };
@@ -1039,7 +1051,7 @@ const forgotPassword = async (req, res) => {
     }
 
     // Generate 6-digit OTP & 32-byte secure token
-    const rawOtp = String(Math.floor(100000 + Math.random() * 900000));
+    const rawOtp = String(crypto.randomInt(100000, 1000000));
     const rawToken = crypto.randomBytes(24).toString("hex");
 
     const hashedOtp = crypto.createHash("sha256").update(rawOtp).digest("hex");
@@ -1151,6 +1163,21 @@ const forgotPasswordWithCampusVerification = async (req, res) => {
       return res.status(404).json({ success: false, message: "No account found with this Registration Number." });
     }
 
+    if (user.role !== "student" || user.accountStatus !== "active" || user.isActivated === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Campus verification recovery is only available for active student accounts.",
+      });
+    }
+
+    // Prevent account takeover: if an email is already linked, user must recover via existing email
+    if (user.email && String(user.email).trim().length > 0) {
+      return res.status(403).json({
+        success: false,
+        message: "An email is already linked to this account. Please use standard email password recovery.",
+      });
+    }
+
     // Verify hostel & room match registered records
     const userHostel = String(user.hostel || "").trim().toLowerCase();
     const userRoom = String(user.roomNumber || "").trim().toLowerCase();
@@ -1163,7 +1190,7 @@ const forgotPasswordWithCampusVerification = async (req, res) => {
     }
 
     // Generate 6-digit OTP & 32-byte secure token
-    const rawOtp = String(Math.floor(100000 + Math.random() * 900000));
+    const rawOtp = String(crypto.randomInt(100000, 1000000));
     const rawToken = crypto.randomBytes(24).toString("hex");
 
     const hashedOtp = crypto.createHash("sha256").update(rawOtp).digest("hex");
@@ -1284,9 +1311,12 @@ const verifyResetOtp = async (req, res) => {
     }
 
     // Generate short-lived reset authorization token (valid 5 mins)
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET environment variable is not configured.");
+    }
     const resetAuthToken = jwt.sign(
       { registrationNumber: user.registrationNumber, purpose: "password_reset" },
-      process.env.JWT_SECRET || "hc_fallback_secret",
+      process.env.JWT_SECRET,
       { expiresIn: "5m" }
     );
 
@@ -1322,7 +1352,7 @@ const resetPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: "Registration number is required." });
     }
 
-    if (!newPassword || newPassword.length < 6) {
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
       return res.status(400).json({ success: false, message: "New password must be at least 6 characters long." });
     }
 
@@ -1333,9 +1363,12 @@ const resetPassword = async (req, res) => {
     let isAuthorized = false;
 
     // Method 1: Verified OTP session token
-    if (resetAuthToken) {
+    if (typeof resetAuthToken === "string" && resetAuthToken.trim()) {
       try {
-        const decoded = jwt.verify(resetAuthToken, process.env.JWT_SECRET || "hc_fallback_secret");
+        if (!process.env.JWT_SECRET) {
+          throw new Error("JWT_SECRET environment variable is not configured.");
+        }
+        const decoded = jwt.verify(resetAuthToken.trim(), process.env.JWT_SECRET);
         if (decoded.purpose === "password_reset" && decoded.registrationNumber.toUpperCase() === cleanReg) {
           isAuthorized = true;
         }
@@ -1353,7 +1386,7 @@ const resetPassword = async (req, res) => {
     }
 
     // Method 2: Direct 1-Click Link Token
-    if (!isAuthorized && token) {
+    if (!isAuthorized && typeof token === "string" && token.trim()) {
       const hashedToken = crypto.createHash("sha256").update(token.trim()).digest("hex");
       if (user.resetPasswordToken && user.resetPasswordToken === hashedToken) {
         if (user.resetPasswordExpiresAt && user.resetPasswordExpiresAt > new Date()) {

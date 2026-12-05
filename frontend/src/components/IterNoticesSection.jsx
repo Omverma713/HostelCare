@@ -131,7 +131,9 @@ export default function IterNoticesSection({ apiBaseUrl }) {
   const handleManualSync = async () => {
     try {
       setSyncing(true);
-      const res = await fetch(`${endpointBase}/iter-notices/sync`, { method: "POST" });
+      const token = typeof localStorage !== "undefined" ? localStorage.getItem("token") : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${endpointBase}/iter-notices/sync`, { method: "POST", headers });
       const json = await res.json();
       if (json.success) {
         await fetchNotices(selectedCategory, searchQuery);

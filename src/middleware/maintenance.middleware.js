@@ -59,8 +59,19 @@ const maintenanceMiddleware = async (req, res, next) => {
       const token = authHeader.split(" ")[1];
       if (token && process.env.JWT_SECRET) {
         try {
-          decodedUser = jwt.verify(token, process.env.JWT_SECRET);
-          req.user = decodedUser;
+          const verified = jwt.verify(token, process.env.JWT_SECRET);
+          if (verified && !verified.purpose && verified.id) {
+            const User = require("../models/user.model");
+            const dbUser = await User.findById(verified.id).select("role accountStatus sessionsRevokedAt").lean();
+            if (
+              dbUser &&
+              dbUser.accountStatus === "active" &&
+              (!dbUser.sessionsRevokedAt || !verified.iat || verified.iat * 1000 >= new Date(dbUser.sessionsRevokedAt).getTime())
+            ) {
+              decodedUser = { ...verified, role: dbUser.role };
+              req.user = decodedUser;
+            }
+          }
         } catch {
           // Token invalid or expired; leave decodedUser as null
         }

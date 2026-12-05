@@ -149,31 +149,44 @@ async function dispatchCallPush(targetUserId, eventType, callState, extra = {}) 
  * Shared Reject Lifecycle (Socket + Lockscreen Notification REST Fallback)
  */
 async function rejectActiveCall(callId, reason = "receiver_declined", actingUserId = null) {
-  const callState = activeCalls.get(callId);
+  if (typeof callId !== "string" || !callId.trim()) {
+    return { success: false, message: "Invalid callId" };
+  }
+  const cleanCallId = callId.trim();
+  const callState = activeCalls.get(cleanCallId);
   if (callState) {
     if (actingUserId && String(callState.receiverId) !== String(actingUserId) && String(callState.callerId) !== String(actingUserId)) {
       return { success: false, message: "Not authorized to reject this call." };
     }
 
+    if (callState.timeoutHandle) clearTimeout(callState.timeoutHandle);
+    activeCalls.delete(cleanCallId);
+
     if (callNamespaceRef) {
-      if (callState.callerSocketId) {
-        callNamespaceRef.to(callState.callerSocketId).emit("call:rejected", {
-          callId,
+      const targetSocketId = String(actingUserId) === String(callState.callerId)
+        ? callState.receiverSocketId
+        : callState.callerSocketId;
+      const targetUserId = String(actingUserId) === String(callState.callerId)
+        ? callState.receiverId
+        : callState.callerId;
+      if (targetSocketId) {
+        callNamespaceRef.to(targetSocketId).emit("call:rejected", {
+          callId: cleanCallId,
           reason,
           message: "Call declined by recipient.",
         });
       }
-      callNamespaceRef.to(`user_${callState.callerId}`).emit("call:rejected", {
-        callId,
-        reason,
-        message: "Call declined by recipient.",
-      });
+      if (targetUserId) {
+        callNamespaceRef.to(`user_${targetUserId}`).emit("call:rejected", {
+          callId: cleanCallId,
+          reason,
+          message: "Call declined by recipient.",
+        });
+      }
     }
 
-    activeCalls.delete(callId);
-
     CallSession.updateOne(
-      { callId },
+      { callId: cleanCallId },
       { $set: { status: "rejected", endedAt: new Date(), endReason: reason } }
     ).catch(() => {});
 
@@ -181,8 +194,12 @@ async function rejectActiveCall(callId, reason = "receiver_declined", actingUser
     return { success: true, status: "rejected" };
   }
 
+  const dbFilter = { callId: cleanCallId, status: "ringing" };
+  if (actingUserId) {
+    dbFilter.$or = [{ callerId: actingUserId }, { receiverId: actingUserId }];
+  }
   await CallSession.updateOne(
-    { callId, status: "ringing" },
+    dbFilter,
     { $set: { status: "rejected", endedAt: new Date(), endReason: reason } }
   ).catch(() => {});
 
@@ -283,15 +300,18 @@ function initCallingSocket(ioInstance) {
       }
 
       const decoded = jwt.verify(rawToken, process.env.JWT_SECRET);
-      if (!decoded || !decoded.id) {
+      if (!decoded || decoded.purpose || !decoded.id) {
         return next(new Error("Invalid authentication token"));
       }
 
       const user = await User.findById(decoded.id)
-        .select("_id name role registrationNumber roomNumber")
+        .select("_id name role registrationNumber roomNumber accountStatus sessionsRevokedAt")
         .lean();
-      if (!user) {
-        return next(new Error("User account not found"));
+      if (!user || user.accountStatus === "deactivated" || user.accountStatus === "suspended") {
+        return next(new Error("User account is unavailable or suspended"));
+      }
+      if (user.sessionsRevokedAt && decoded.iat && decoded.iat * 1000 < new Date(user.sessionsRevokedAt).getTime()) {
+        return next(new Error("Session has been revoked"));
       }
 
       socket.user = {
@@ -452,11 +472,20 @@ function initCallingSocket(ioInstance) {
      */
     socket.on("call:accept", async (data, ack) => {
       try {
-        const { callId } = data;
+        const { callId } = data || {};
+        if (typeof callId !== "string" || !callId.trim()) {
+          if (typeof ack === "function") ack({ success: false, message: "Invalid callId." });
+          return;
+        }
         const callState = activeCalls.get(callId);
 
         if (!callState) {
           if (typeof ack === "function") ack({ success: false, message: "Call has expired or was cancelled." });
+          return;
+        }
+
+        if (String(callState.receiverId) !== userIdStr) {
+          if (typeof ack === "function") ack({ success: false, message: "Not authorized to accept this call." });
           return;
         }
 
@@ -501,41 +530,61 @@ function initCallingSocket(ioInstance) {
      * 3. REJECT CALL
      */
     socket.on("call:reject", (data) => {
-      const { callId, reason = "receiver_declined" } = data;
-      rejectActiveCall(callId, reason, userIdStr);
+      try {
+        const { callId, reason = "receiver_declined" } = data || {};
+        if (typeof callId !== "string") return;
+        rejectActiveCall(callId, reason, userIdStr);
+      } catch (e) {}
     });
+
+    const isCallParticipant = (cid) => {
+      if (typeof cid !== "string") return false;
+      const st = activeCalls.get(cid);
+      return Boolean(st && (String(st.callerId) === userIdStr || String(st.receiverId) === userIdStr));
+    };
 
     /**
      * 4. WEBRTC SIGNALING: RELAY SDP OFFER / ANSWER
      */
     socket.on("call:signal", (data) => {
-      const { callId, signal } = data;
-      // Relay signal to the other peer in the callId room
-      socket.to(callId).emit("call:signal", { callId, signal });
+      try {
+        const { callId, signal } = data || {};
+        if (!isCallParticipant(callId)) return;
+        socket.to(callId).emit("call:signal", { callId, signal });
+      } catch (e) {}
     });
 
     /**
      * 5. WEBRTC SIGNALING: RELAY ICE CANDIDATES
      */
     socket.on("call:ice-candidate", (data) => {
-      const { callId, candidate } = data;
-      socket.to(callId).emit("call:ice-candidate", { callId, candidate });
+      try {
+        const { callId, candidate } = data || {};
+        if (!isCallParticipant(callId)) return;
+        socket.to(callId).emit("call:ice-candidate", { callId, candidate });
+      } catch (e) {}
     });
 
     /**
      * RELAY TRACK TOGGLE (Camera on/off, mic mute state)
      */
     socket.on("call:track-toggle", (data) => {
-      const { callId, trackType, enabled } = data;
-      socket.to(callId).emit("call:track-toggle", { callId, trackType, enabled });
+      try {
+        const { callId, trackType, enabled } = data || {};
+        if (!isCallParticipant(callId)) return;
+        socket.to(callId).emit("call:track-toggle", { callId, trackType, enabled });
+      } catch (e) {}
     });
 
     /**
      * 6. END CALL (By Caller or Receiver)
      */
     socket.on("call:end", async (data) => {
-      const { callId, endReason = "normal" } = data;
-      await endActiveCall(callId, endReason, userIdStr);
+      try {
+        const { callId, endReason = "normal" } = data || {};
+        if (typeof callId !== "string") return;
+        await endActiveCall(callId, endReason, userIdStr);
+      } catch (e) {}
     });
 
     /**

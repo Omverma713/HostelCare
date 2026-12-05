@@ -41,11 +41,11 @@ const getNotices = async (req, res) => {
     }
 
     const filter = {};
-    if (category && category !== "all") {
-      filter.category = category;
+    if (typeof category === "string" && category.trim() && category !== "all") {
+      filter.category = category.trim();
     }
-    if (search && search.trim()) {
-      const q = search.trim();
+    if (typeof search === "string" && search.trim()) {
+      const q = search.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
         { title: { $regex: q, $options: "i" } },
         { summary: { $regex: q, $options: "i" } },
@@ -166,7 +166,11 @@ const downloadNoticePdf = async (req, res) => {
     }
 
     const filename = `HostelCare-SOA-ITER-${slugify(notice.title)}.pdf`;
-    const cachedFilePath = path.join(CACHE_DIR, `${notice.noticeId}_hd.pdf`);
+    const safeNoticeId = String(notice.noticeId || notice._id).replace(/[^a-zA-Z0-9_-]/g, "_");
+    const cachedFilePath = path.resolve(CACHE_DIR, `${safeNoticeId}_hd.pdf`);
+    if (!cachedFilePath.startsWith(path.resolve(CACHE_DIR))) {
+      return res.status(400).json({ success: false, message: "Invalid notice identifier" });
+    }
 
     // 1. If cached on disk, stream immediately as direct attachment download!
     if (fs.existsSync(cachedFilePath)) {

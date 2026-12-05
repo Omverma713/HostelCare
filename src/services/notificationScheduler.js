@@ -31,9 +31,9 @@ async function resolveTargetSessions(targetAudience, targetCriteria = {}) {
 
   switch (targetAudience) {
     case "SINGLE_DEVICE": {
-      if (!targetCriteria.sessionId) return [];
+      if (typeof targetCriteria?.sessionId !== "string" || !targetCriteria.sessionId.trim()) return [];
       targetSessions = await Session.find({
-        sessionId: targetCriteria.sessionId,
+        sessionId: targetCriteria.sessionId.trim(),
         status: "active",
       }).select("+pushToken +webPushSubscription");
       break;
@@ -41,10 +41,10 @@ async function resolveTargetSessions(targetAudience, targetCriteria = {}) {
 
     case "SINGLE_USER": {
       let userFilter = null;
-      if (targetCriteria.userId) {
-        userFilter = { userId: targetCriteria.userId };
-      } else if (targetCriteria.registrationNumber) {
-        userFilter = { registrationNumber: targetCriteria.registrationNumber };
+      if (typeof targetCriteria?.userId === "string" && targetCriteria.userId.trim()) {
+        userFilter = { userId: targetCriteria.userId.trim() };
+      } else if (typeof targetCriteria?.registrationNumber === "string" && targetCriteria.registrationNumber.trim()) {
+        userFilter = { registrationNumber: targetCriteria.registrationNumber.trim() };
       } else {
         return [];
       }
@@ -56,8 +56,8 @@ async function resolveTargetSessions(targetAudience, targetCriteria = {}) {
     }
 
     case "ROLE_GROUP": {
-      if (!targetCriteria.role) return [];
-      const matchingUsers = await User.find({ role: targetCriteria.role }).select("_id");
+      if (typeof targetCriteria?.role !== "string" || !targetCriteria.role.trim()) return [];
+      const matchingUsers = await User.find({ role: targetCriteria.role.trim() }).select("_id");
       const userIds = matchingUsers.map((u) => u._id);
       targetSessions = await Session.find({
         userId: { $in: userIds },
@@ -67,8 +67,8 @@ async function resolveTargetSessions(targetAudience, targetCriteria = {}) {
     }
 
     case "HOSTEL_GROUP": {
-      if (!targetCriteria.hostel) return [];
-      const matchingUsers = await User.find({ hostel: targetCriteria.hostel }).select("_id");
+      if (typeof targetCriteria?.hostel !== "string" || !targetCriteria.hostel.trim()) return [];
+      const matchingUsers = await User.find({ hostel: targetCriteria.hostel.trim() }).select("_id");
       const userIds = matchingUsers.map((u) => u._id);
       targetSessions = await Session.find({
         userId: { $in: userIds },

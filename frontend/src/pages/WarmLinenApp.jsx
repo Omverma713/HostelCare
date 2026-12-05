@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.128': [
+    'Authenticated ITER notice sync & API security hardening',
+    'Improved session token validation across academics & chat',
+  ],
   '1.2.2.127': [
     'Centered Concept 6 In-App Updater modal card',
     'Clean non-overlapping header & mini-ring pill',

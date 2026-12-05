@@ -11,9 +11,9 @@ const {
     superintendentDashboard,
 } = require("../controllers/comaplaint.controllers");
 
-// SECURITY: POST and PUT now require authentication
+// SECURITY: All complaint endpoints require authentication
 router.post("/", authMiddleware, savingComplaint);
-router.get("/Allcomplaints", getAllComplaints);
+router.get("/Allcomplaints", authMiddleware, getAllComplaints);
 router.get("/Allcomplaints/:complaintId", authMiddleware, allComplaintsId);
 router.put("/Allcomplaints/:complaintId", authMiddleware, updateComplaintbyid);
 router.delete("/Allcomplaints/:complaintId", authMiddleware, deleteComplaintbyid);

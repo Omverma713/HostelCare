@@ -7,6 +7,7 @@ const rateLimit      = require("express-rate-limit");
 
 const jwt              = require("jsonwebtoken");
 const { recordClientIdentity } = require("./src/utils/clientTracker");
+const { sanitizeNoSqlInPlace } = require("./src/utils/security");
 
 const complaintRouter   = require("./src/routes/complaints.router");
 const UserRouters       = require("./src/routes/user.route");
@@ -75,8 +76,8 @@ const corsOptions = {
             return callback(null, true);
         }
 
-        // Safe fallback for REST API using Authorization bearer token (no cookies)
-        return callback(null, true);
+        // Reject unrecognized third-party browser origins cleanly
+        return callback(null, false);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: [
@@ -110,22 +111,28 @@ app.use(compression({
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
+// Strip MongoDB $ operators & dotted keys in-place across body, query, and params (Express 5 safe)
+app.use((req, res, next) => {
+    if (req.body && typeof req.body === "object") sanitizeNoSqlInPlace(req.body);
+    if (req.query && typeof req.query === "object") sanitizeNoSqlInPlace(req.query);
+    if (req.params && typeof req.params === "object") sanitizeNoSqlInPlace(req.params);
+    next();
+});
+
 // ─── 3.1 Client Identity Tracker ──────────────────────────────────────────────
-// Maps client IP addresses to active user registration numbers so that legacy APK clients
-// (e.g. v1.2.2.0) that do not send auth headers during version checks can be reliably identified
-// for targeted pilot testing rollouts.
+// Maps client IP addresses to active user registration numbers using verified JWTs only.
 app.use((req, res, next) => {
     const auth = req.headers.authorization;
-    if (auth && auth.startsWith("Bearer ")) {
+    if (auth && auth.startsWith("Bearer ") && process.env.JWT_SECRET) {
         try {
-            const decoded = jwt.decode(auth.substring(7).trim());
-            if (decoded && (decoded.registrationNumber || decoded.regNo || decoded.username)) {
+            const decoded = jwt.verify(auth.substring(7).trim(), process.env.JWT_SECRET);
+            if (decoded && !decoded.purpose && (decoded.registrationNumber || decoded.regNo || decoded.username)) {
                 const reg = decoded.registrationNumber || decoded.regNo || decoded.username;
-                const ip = req.ip || req.headers["x-forwarded-for"] || req.socket?.remoteAddress;
+                const ip = req.ip || req.socket?.remoteAddress;
                 recordClientIdentity(ip, reg);
             }
         } catch (e) {
-            // Ignore token decode errors
+            // Ignore unverified/expired tokens
         }
     }
     next();
@@ -185,7 +192,9 @@ app.get("/api/v1/maintenance/status", async (req, res) => {
                     title: selectiveMaint.title,
                     message: selectiveMaint.message,
                     affectedRoles: selectiveMaint.affectedRoles || [],
-                    affectedRegistrationNumbers: selectiveMaint.affectedRegistrationNumbers || [],
+                    affectedCount: Array.isArray(selectiveMaint.affectedRegistrationNumbers)
+                        ? selectiveMaint.affectedRegistrationNumbers.length
+                        : 0,
                     plannedStart: selectiveMaint.plannedStart,
                     plannedEnd: selectiveMaint.plannedEnd,
                 },
@@ -195,7 +204,6 @@ app.get("/api/v1/maintenance/status", async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to retrieve maintenance status",
-            error: err.message,
         });
     }
 });
@@ -229,7 +237,6 @@ app.get("/api/v1/public/mess-notifications", async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to retrieve mess notifications schedule",
-            error: err.message,
         });
     }
 });
@@ -255,7 +262,7 @@ app.use((err, req, res, next) => {
     console.error(`[ERROR] ${req.method} ${req.path} →`, err.message);
     return res.status(status).json({
         success: false,
-        message: err.message || "An unexpected error occurred",
+        message: status >= 500 ? "An unexpected error occurred" : (err.message || "Request failed"),
     });
 });
 

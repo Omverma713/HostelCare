@@ -226,9 +226,22 @@ function initChatSocket(httpServer) {
 
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        const allowed =
+          origin.includes("hostelcare") ||
+          origin.includes("workers.dev") ||
+          origin.includes("pages.dev") ||
+          origin.includes("localhost") ||
+          origin.includes("127.0.0.1") ||
+          origin.startsWith("capacitor://") ||
+          origin.startsWith("ionic://") ||
+          origin.startsWith("http://192.168.") ||
+          origin.startsWith("http://10.");
+        return callback(null, allowed);
+      },
       methods: ["GET", "POST", "PATCH", "PUT"],
-      credentials: true,
+      credentials: false,
     },
     maxHttpBufferSize: 15e6, // 15 MB for image/media transfers
     pingTimeout: 30000,
@@ -247,13 +260,18 @@ function initChatSocket(httpServer) {
       }
 
       const decoded = jwt.verify(rawToken, process.env.JWT_SECRET);
-      if (!decoded || !decoded.id) {
+      if (!decoded || decoded.purpose || !decoded.id) {
         return next(new Error("Invalid authentication token"));
       }
 
-      const user = await User.findById(decoded.id).select("_id name role registrationNumber").lean();
-      if (!user) {
-        return next(new Error("User account not found"));
+      const user = await User.findById(decoded.id)
+        .select("_id name role registrationNumber accountStatus sessionsRevokedAt")
+        .lean();
+      if (!user || user.accountStatus === "deactivated" || user.accountStatus === "suspended") {
+        return next(new Error("User account is unavailable or suspended"));
+      }
+      if (user.sessionsRevokedAt && decoded.iat && decoded.iat * 1000 < new Date(user.sessionsRevokedAt).getTime()) {
+        return next(new Error("Session has been revoked"));
       }
 
       socket.user = {
@@ -659,48 +677,49 @@ function initChatSocket(httpServer) {
     /**
      * typing_start & typing_stop: Real-time typing indicators
      */
-    socket.on("typing_start", async ({ ticketId }) => {
-      if (!ticketId) return;
-      const roomName = `ticket_${ticketId}`;
-      const typingPayload = {
-        ticketId,
-        userId: user.id,
-        userName: user.name,
-        role: user.role,
-        isTyping: true,
-      };
-      socket.to(roomName).emit("typing_change", typingPayload);
-
-      // Also deliver to partner user channel
+    socket.on("typing_start", async (payload) => {
+      const { ticketId } = payload || {};
+      if (typeof ticketId !== "string" || !ticketId.trim()) return;
       try {
         const ticket = await ChatTicket.findOne({ ticketId }).select("student developer").lean();
-        if (ticket) {
-          const targetUserId = String(ticket.student) === String(user.id) ? String(ticket.developer) : String(ticket.student);
-          socket.to(`user_${targetUserId}`).emit("typing_change", typingPayload);
-        }
+        if (!ticket) return;
+        const isParticipant = String(ticket.student) === String(user.id) || user.role === "superadmin";
+        if (!isParticipant) return;
+
+        const typingPayload = {
+          ticketId,
+          userId: user.id,
+          userName: user.name,
+          role: user.role,
+          isTyping: true,
+        };
+        socket.to(`ticket_${ticketId}`).emit("typing_change", typingPayload);
+        const targetUserId = String(ticket.student) === String(user.id) ? String(ticket.developer) : String(ticket.student);
+        socket.to(`user_${targetUserId}`).emit("typing_change", typingPayload);
       } catch (e) {
         // pass
       }
     });
 
-    socket.on("typing_stop", async ({ ticketId }) => {
-      if (!ticketId) return;
-      const roomName = `ticket_${ticketId}`;
-      const typingPayload = {
-        ticketId,
-        userId: user.id,
-        userName: user.name,
-        role: user.role,
-        isTyping: false,
-      };
-      socket.to(roomName).emit("typing_change", typingPayload);
-
+    socket.on("typing_stop", async (payload) => {
+      const { ticketId } = payload || {};
+      if (typeof ticketId !== "string" || !ticketId.trim()) return;
       try {
         const ticket = await ChatTicket.findOne({ ticketId }).select("student developer").lean();
-        if (ticket) {
-          const targetUserId = String(ticket.student) === String(user.id) ? String(ticket.developer) : String(ticket.student);
-          socket.to(`user_${targetUserId}`).emit("typing_change", typingPayload);
-        }
+        if (!ticket) return;
+        const isParticipant = String(ticket.student) === String(user.id) || user.role === "superadmin";
+        if (!isParticipant) return;
+
+        const typingPayload = {
+          ticketId,
+          userId: user.id,
+          userName: user.name,
+          role: user.role,
+          isTyping: false,
+        };
+        socket.to(`ticket_${ticketId}`).emit("typing_change", typingPayload);
+        const targetUserId = String(ticket.student) === String(user.id) ? String(ticket.developer) : String(ticket.student);
+        socket.to(`user_${targetUserId}`).emit("typing_change", typingPayload);
       } catch (e) {
         // pass
       }
@@ -709,9 +728,16 @@ function initChatSocket(httpServer) {
     /**
      * mark_read: Marks messages as read in real-time
      */
-    socket.on("mark_read", async ({ ticketId }) => {
+    socket.on("mark_read", async (payload) => {
       try {
-        if (!ticketId) return;
+        const { ticketId } = payload || {};
+        if (typeof ticketId !== "string" || !ticketId.trim()) return;
+
+        const ticket = await ChatTicket.findOne({ ticketId });
+        if (!ticket) return;
+        const isStudent = String(ticket.student) === String(user.id);
+        if (!isStudent && user.role !== "superadmin") return;
+
         const now = new Date();
         await ChatMessage.updateMany(
           { ticketId, sender: { $ne: user.id }, read: false },
@@ -726,25 +752,16 @@ function initChatSocket(httpServer) {
 
         socket.to(`ticket_${ticketId}`).emit("messages_read", readPayload);
 
-        // Also notify partner user room and reset ticket unread previews
-        try {
-          const ticket = await ChatTicket.findOne({ ticketId });
-          if (ticket) {
-            const isStudent = String(ticket.student) === String(user.id);
-            if (isStudent) {
-              ticket.unreadStudent = 0;
-            } else {
-              ticket.unreadDeveloper = 0;
-            }
-            ticket.unreadPreviews = [];
-            await ticket.save();
-
-            const partnerId = isStudent ? String(ticket.developer) : String(ticket.student);
-            io.to(`user_${partnerId}`).emit("messages_read", readPayload);
-          }
-        } catch (e) {
-          // pass
+        if (isStudent) {
+          ticket.unreadStudent = 0;
+        } else {
+          ticket.unreadDeveloper = 0;
         }
+        ticket.unreadPreviews = [];
+        await ticket.save();
+
+        const partnerId = isStudent ? String(ticket.developer) : String(ticket.student);
+        io.to(`user_${partnerId}`).emit("messages_read", readPayload);
       } catch (err) {
         console.error("mark_read socket error:", err);
       }
@@ -759,8 +776,6 @@ function initChatSocket(httpServer) {
           activeUsers.delete(userIdStr);
           io.emit("user_presence", {
             userId: user.id,
-            userName: user.name,
-            role: user.role,
             status: "offline",
           });
         }

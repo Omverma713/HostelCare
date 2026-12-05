@@ -117,12 +117,13 @@ async function getTickets(req, res) {
       query.student = user.id || user._id;
     }
 
-    if (status && status !== "all") {
-      query.status = status;
+    if (typeof status === "string" && status.trim() && status !== "all") {
+      query.status = status.trim();
     }
 
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), "i");
+    if (typeof search === "string" && search.trim()) {
+      const escaped = search.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(escaped, "i");
       query.$or = [
         { ticketId: regex },
         { subject: regex },
@@ -737,31 +738,24 @@ async function testChatPush(req, res) {
       ? new mongoose.Types.ObjectId(effectiveUserId)
       : null;
 
-    let devices = await DeviceRegistry.find({
+    const devices = await DeviceRegistry.find({
       $or: [
         { userId: effectiveUserId },
         ...(objectId ? [{ userId: objectId }] : []),
-        ...(user.name ? [{ studentName: { $regex: new RegExp(user.name, "i") } }] : []),
       ],
       isActive: true,
       pushToken: { $ne: null },
     }).lean();
 
     if (!devices || devices.length === 0) {
-      devices = await DeviceRegistry.find({
-        isActive: true,
-        pushToken: { $ne: null },
-      }).sort({ updatedAt: -1 }).limit(3).lean();
-    }
-
-    if (!devices || devices.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "No active push-registered devices found in DeviceRegistry.",
+        message: "No active push-registered device found for your account.",
       });
     }
 
-    const chatRoute = ticketId ? `/chat?ticketId=${ticketId}` : "/chat";
+    const cleanTicketId = typeof ticketId === "string" && ticketId.trim() ? ticketId.trim() : null;
+    const chatRoute = cleanTicketId ? `/chat?ticketId=${cleanTicketId}` : "/chat";
 
     // Progressive WhatsApp Multi-line Demonstration Sequence
     const sampleSequence = [
@@ -772,7 +766,13 @@ async function testChatPush(req, res) {
     ];
 
     const ChatTicket = require("../models/chatTicket.model");
-    let ticketDoc = ticketId ? await ChatTicket.findOne({ ticketId }) : null;
+    let ticketDoc = cleanTicketId ? await ChatTicket.findOne({ ticketId: cleanTicketId }) : null;
+    if (ticketDoc && String(ticketDoc.student) !== String(effectiveUserId) && user.role !== "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to send test push for this ticket.",
+      });
+    }
     let stackLines = [];
 
     if (ticketDoc) {
