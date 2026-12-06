@@ -1131,41 +1131,36 @@ html.light-theme .e2ee-notice-pill {
 }
 
 .read-ticks {
-  font-size: 0.72rem;
-  font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  line-height: 1;
+  margin-left: 1px;
+  transition: color 0.2s ease;
+}
+
+.read-ticks svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .read-ticks.pending {
   color: var(--wa-text-secondary);
-  font-size: 0.68rem;
   opacity: 0.85;
 }
 
 .read-ticks.failed {
   color: #ef4444;
-  font-size: 0.75rem;
   cursor: pointer;
 }
 
-.read-ticks.sent {
-  color: var(--wa-text-secondary);
-  letter-spacing: -2px;
-}
-
+.read-ticks.sent,
 .read-ticks.delivered {
-  color: var(--wa-text-secondary);
-  letter-spacing: -2px;
-  font-weight: 800;
+  color: #8696a0;
 }
 
 .read-ticks.read {
-  color: var(--wa-blue-ticks) !important;
-  letter-spacing: -2px;
-  font-weight: 800;
-  text-shadow: 0 0 6px rgba(83, 189, 235, 0.45);
+  color: #53bdeb !important;
 }
 
 /* Feature 3: Ticket Resolved Lock Banner for Student */
@@ -2508,10 +2503,19 @@ body.login-dark-theme .chat-bubble-meta,
   color: #9E958A !important;
 }
 
+html.dark-theme .read-ticks.sent,
+body.login-dark-theme .read-ticks.sent,
+.devchat-root.dark-theme .read-ticks.sent,
+html.dark-theme .read-ticks.delivered,
+body.login-dark-theme .read-ticks.delivered,
+.devchat-root.dark-theme .read-ticks.delivered {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+
 html.dark-theme .read-ticks.read,
 body.login-dark-theme .read-ticks.read,
 .devchat-root.dark-theme .read-ticks.read {
-  color: #D88B74 !important;
+  color: #53bdeb !important;
 }
 
 /* Input Bar & Capsule */

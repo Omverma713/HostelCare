@@ -44,6 +44,55 @@ const CATEGORIES = [
   { id: 'Other', label: 'General Dev Query', icon: '💬', color: '#10b981' },
 ];
 
+const WhatsAppMessageTick = ({ status, read, delivered }) => {
+  if (status === 'pending') {
+    return (
+      <span className="read-ticks pending" title="Sending...">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M8 4.6V8.2L10.4 9.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <span className="read-ticks failed" title="Failed to send">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M8 4.8V8.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="8" cy="11.2" r="0.85" fill="currentColor" />
+        </svg>
+      </span>
+    );
+  }
+  if (read || delivered) {
+    return (
+      <span
+        className={`read-ticks ${read ? 'read' : 'delivered'}`}
+        title={read ? 'Read' : 'Delivered'}
+      >
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="none" aria-hidden="true">
+          <path
+            d="M11.071.653a.457.457 0 0 0-.304-.102.493.493 0 0 0-.381.178l-6.19 7.636-2.405-2.272a.463.463 0 0 0-.336-.146.47.47 0 0 0-.343.146l-.311.31a.445.445 0 0 0-.14.337c0 .136.047.25.14.343l2.996 2.996a.724.724 0 0 0 .501.203.697.697 0 0 0 .546-.266l6.646-8.417a.497.497 0 0 0 .108-.299.441.441 0 0 0-.19-.374l-.337-.273Zm3.562 0a.457.457 0 0 0-.304-.102.493.493 0 0 0-.381.178l-6.19 7.636-1.2-1.134-.656.81 1.541 1.54a.724.724 0 0 0 .501.203.697.697 0 0 0 .546-.266l6.646-8.417a.497.497 0 0 0 .108-.299.441.441 0 0 0-.19-.374l-.321-.275Z"
+            fill="currentColor"
+          />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="read-ticks sent" title="Sent">
+      <svg width="12" height="11" viewBox="0 0 12 11" fill="none" aria-hidden="true">
+        <path
+          d="M11.071.653a.457.457 0 0 0-.304-.102.493.493 0 0 0-.381.178l-6.19 7.636-2.405-2.272a.463.463 0 0 0-.336-.146.47.47 0 0 0-.343.146l-.311.31a.445.445 0 0 0-.14.337c0 .136.047.25.14.343l2.996 2.996a.724.724 0 0 0 .501.203.697.697 0 0 0 .546-.266l6.646-8.417a.497.497 0 0 0 .108-.299.441.441 0 0 0-.19-.374l-.337-.273Z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+  );
+};
+
 export default function DevChatPage() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
@@ -1405,19 +1454,11 @@ export default function DevChatPage() {
                               {msg.isEdited && <span className="chat-edited-tag">(edited)</span>}
                               <span>{timeStr}</span>
                               {isMine && (
-                                <span className={`read-ticks ${msg.status === 'pending' ? 'pending' : msg.status === 'failed' ? 'failed' : msg.read ? 'read' : msg.delivered ? 'delivered' : 'sent'}`}>
-                                  {msg.status === 'pending' ? (
-                                    <span className="tick-clock-icon" title="Sending...">🕒</span>
-                                  ) : msg.status === 'failed' ? (
-                                    <span className="tick-failed-icon" title="Failed to send">⚠️</span>
-                                  ) : msg.read ? (
-                                    <span className="tick-double-blue" title="Read">✓✓</span>
-                                  ) : msg.delivered ? (
-                                    <span className="tick-double-grey" title="Delivered">✓✓</span>
-                                  ) : (
-                                    <span className="tick-single-grey" title="Sent">✓</span>
-                                  )}
-                                </span>
+                                <WhatsAppMessageTick
+                                  status={msg.status}
+                                  read={msg.read}
+                                  delivered={msg.delivered}
+                                />
                               )}
                             </div>
                           </div>

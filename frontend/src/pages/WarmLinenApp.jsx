@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.129': [
+    'Exact WhatsApp-style SVG message read/delivery ticks in DevChat',
+    'Crisp single/double grey & blue tick alignment across themes',
+  ],
   '1.2.2.128': [
     'Authenticated ITER notice sync & API security hardening',
     'Improved session token validation across academics & chat',
