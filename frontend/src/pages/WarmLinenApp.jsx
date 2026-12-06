@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.130': [
+    'Low-latency WebRTC video calls (540p @ 24fps, 850kbps adaptive bitrate)',
+    'Hardware H.264/VP8 codec priority & faster ICE STUN setup',
+  ],
   '1.2.2.129': [
     'Exact WhatsApp-style SVG message read/delivery ticks in DevChat',
     'Crisp single/double grey & blue tick alignment across themes',

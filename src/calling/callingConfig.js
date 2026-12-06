@@ -4,13 +4,19 @@
  */
 
 const callingConfig = {
-  // Google Global Public STUN Servers (100% Free & Fast NAT resolution)
+  // Trimmed fast STUN servers + optional TURN relay via env (TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL)
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:stun3.l.google.com:19302" },
-    { urls: "stun:stun4.l.google.com:19302" },
+    ...(process.env.TURN_URLS
+      ? [
+          {
+            urls: process.env.TURN_URLS.split(",").map((u) => u.trim()).filter(Boolean),
+            ...(process.env.TURN_USERNAME ? { username: process.env.TURN_USERNAME } : {}),
+            ...(process.env.TURN_CREDENTIAL ? { credential: process.env.TURN_CREDENTIAL } : {}),
+          },
+        ]
+      : []),
   ],
 
   // HD Audio Constraints (Opus Fullband 48kHz with built-in noise suppression)
@@ -22,11 +28,11 @@ const callingConfig = {
     autoGainControl: true,
   },
 
-  // HD Video Constraints (Adaptive 720p @ 30fps)
+  // Low-Latency qHD Video Constraints (Adaptive 540p @ 24fps for smooth mobile/Wi-Fi streaming)
   videoConstraints: {
-    width: { min: 640, ideal: 1280, max: 1920 },
-    height: { min: 480, ideal: 720, max: 1080 },
-    frameRate: { min: 15, ideal: 30, max: 30 },
+    width: { min: 480, ideal: 960, max: 1280 },
+    height: { min: 360, ideal: 540, max: 720 },
+    frameRate: { min: 15, ideal: 24, max: 30 },
     facingMode: "user",
   },
 

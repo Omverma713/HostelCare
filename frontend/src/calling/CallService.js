@@ -25,13 +25,10 @@ function getApiBase() {
   return `${socketUrl}/api/v1`;
 }
 
-// Default Google Public STUN Servers
+// Fast Google Public STUN Servers (trimmed to avoid redundant ICE binding overhead)
 const DEFAULT_ICE_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:stun2.l.google.com:19302" },
-  { urls: "stun:stun3.l.google.com:19302" },
-  { urls: "stun:stun4.l.google.com:19302" },
 ];
 
 function getSocketUrl() {
@@ -573,8 +570,8 @@ class CallService {
             params.encodings = [{}];
           }
           params.degradationPreference = "maintain-framerate";
-          params.encodings[0].maxBitrate = 1400000; // 1.4 Mbps: sharp HD clarity & zero router bufferbloat
-          params.encodings[0].maxFramerate = 30;
+          params.encodings[0].maxBitrate = 850000; // 850 kbps: crisp 540p without 4G/Wi-Fi bufferbloat
+          params.encodings[0].maxFramerate = 24;
           params.encodings[0].scaleResolutionDownBy = 1;
           params.encodings[0].networkPriority = "high";
           params.encodings[0].priority = "high";
@@ -610,9 +607,9 @@ class CallService {
       },
       video: isVideo
         ? {
-            width: { ideal: 1280, max: 1280 },
-            height: { ideal: 720, max: 720 },
-            frameRate: { ideal: 30, max: 30 },
+            width: { ideal: 960, max: 1280 },
+            height: { ideal: 540, max: 720 },
+            frameRate: { ideal: 24, max: 30 },
             facingMode,
           }
         : false,
@@ -663,6 +660,32 @@ class CallService {
         this.peerConnection.addTrack(track, this.localStream);
       });
     }
+
+    // Prefer hardware-accelerated H264 / VP8 codecs to prevent software VP9/AV1 CPU lag on mobile
+    try {
+      if (typeof RTCRtpReceiver !== "undefined" && typeof RTCRtpReceiver.getCapabilities === "function") {
+        const videoCaps = RTCRtpReceiver.getCapabilities("video");
+        if (videoCaps && Array.isArray(videoCaps.codecs)) {
+          const preferred = [];
+          const fallback = [];
+          for (const codec of videoCaps.codecs) {
+            const mime = (codec.mimeType || "").toLowerCase();
+            if (mime === "video/h264" || mime === "video/vp8") {
+              preferred.push(codec);
+            } else {
+              fallback.push(codec);
+            }
+          }
+          if (preferred.length > 0) {
+            this.peerConnection.getTransceivers().forEach((t) => {
+              if (t.sender?.track?.kind === "video" && typeof t.setCodecPreferences === "function") {
+                t.setCodecPreferences([...preferred, ...fallback]);
+              }
+            });
+          }
+        }
+      }
+    } catch (_) {}
 
     // Apply low latency sender constraints
     this.applyLowLatencySenderParams();
