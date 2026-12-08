@@ -2935,3 +2935,28 @@ body.login-dark-theme .chat-image-preview-bar,
 .chat-bubble.has-attachment {
   padding: 6px 8px !important;
 }
+
+.wa-video-save-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(11, 20, 26, 0.56);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.wa-video-save-btn:hover {
+  background: rgba(11, 20, 26, 0.85);
+  transform: scale(1.06);
+}

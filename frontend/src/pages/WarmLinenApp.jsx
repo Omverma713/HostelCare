@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.137': [
+    'Fixed video audio playback MIME inference & explicit unmute on receiver',
+    'Added quick Save/External Player button on received video bubbles',
+  ],
   '1.2.2.136': [
     'WhatsApp-style frameless edge-to-edge video bubble with center play button',
     'Overlaid HD duration badge & timestamp/ticks directly on video corner',

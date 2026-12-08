@@ -87,6 +87,8 @@ export default function WhatsAppAttachmentCard({
     if (downloading || isPendingUpload) return;
     if (localRecord) {
       if (isVideo && videoRef.current) {
+        videoRef.current.muted = false;
+        videoRef.current.volume = 1;
         setIsPlayingVideo(true);
         videoRef.current.play().catch(() => {});
         return;
@@ -157,15 +159,34 @@ export default function WhatsAppAttachmentCard({
               ref={videoRef}
               src={objectUrl}
               controls={isPlayingVideo}
+              muted={false}
               playsInline
               preload="metadata"
               className="wa-video-player"
               onLoadedMetadata={(e) => {
+                e.currentTarget.muted = false;
+                e.currentTarget.volume = 1;
                 const dur = formatDuration(e.currentTarget.duration);
                 if (dur) setVideoDuration(dur);
               }}
               onEnded={() => setIsPlayingVideo(false)}
             />
+            <button
+              type="button"
+              className="wa-video-save-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                openOrSaveAttachment(localRecord);
+              }}
+              title="Save / Open in external player"
+              aria-label="Save video"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 20h14" />
+              </svg>
+            </button>
             {!isPlayingVideo && (
               <>
                 <div className="wa-video-scrim" />
@@ -175,7 +196,11 @@ export default function WhatsAppAttachmentCard({
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsPlayingVideo(true);
-                    if (videoRef.current) videoRef.current.play().catch(() => {});
+                    if (videoRef.current) {
+                      videoRef.current.muted = false;
+                      videoRef.current.volume = 1;
+                      videoRef.current.play().catch(() => {});
+                    }
                   }}
                   aria-label="Play video"
                 >

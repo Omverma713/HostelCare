@@ -166,6 +166,24 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
 /**
  * High-speed streaming download + live per-chunk decryption + MB/s speed tracking.
  */
+function inferMimeType(fileExt = '', fallbackMime = '') {
+  if (fallbackMime && fallbackMime !== 'application/octet-stream') return fallbackMime;
+  const ext = String(fileExt || '').replace(/^\./, '').toLowerCase();
+  const map = {
+    mp4: 'video/mp4',
+    m4v: 'video/mp4',
+    webm: 'video/webm',
+    mov: 'video/quicktime',
+    mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    m4a: 'audio/mp4',
+    pdf: 'application/pdf',
+  };
+  return map[ext] || fallbackMime || 'application/octet-stream';
+}
+
 export async function downloadAndDecryptAttachment({
   fileId,
   fileIv,
@@ -254,7 +272,8 @@ export async function downloadAndDecryptAttachment({
       throw new Error('Incomplete attachment stream.');
     }
 
-    finalBlob = new Blob(decryptedParts, { type: mimeType || 'application/octet-stream' });
+    const resolvedMime = inferMimeType(fileExt, mimeType);
+    finalBlob = new Blob(decryptedParts, { type: resolvedMime });
   } else {
     // Legacy single-IV or non-streaming fallback
     const buf = await response.arrayBuffer();
@@ -263,7 +282,8 @@ export async function downloadAndDecryptAttachment({
     const plainBuf = fileIv
       ? await decryptBinaryBuffer(buf, fileIv, ticketId, e2eeSalt)
       : buf;
-    finalBlob = new Blob([plainBuf], { type: mimeType || 'application/octet-stream' });
+    const resolvedMime = inferMimeType(fileExt, mimeType);
+    finalBlob = new Blob([plainBuf], { type: resolvedMime });
   }
 
   const savedInIdb = await saveAttachmentLocal({
