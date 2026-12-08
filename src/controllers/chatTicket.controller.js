@@ -478,6 +478,7 @@ async function sendTicketMessage(req, res) {
             mimeType: typeof attachment.mimeType === "string" ? attachment.mimeType.trim().slice(0, 120) : "application/octet-stream",
             fileSize: Number(attachment.fileSize) || 0,
             fileIv: typeof attachment.fileIv === "string" ? attachment.fileIv.trim().slice(0, 64) : "",
+            thumb: typeof attachment.thumb === "string" && attachment.thumb.startsWith("data:image/") ? attachment.thumb.slice(0, 50000) : "",
             relayedDeleted: false,
             expiresAt: attachment.expiresAt ? new Date(attachment.expiresAt) : new Date(Date.now() + 48 * 60 * 60 * 1000),
           }

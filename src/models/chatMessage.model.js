@@ -52,6 +52,7 @@ const chatMessageSchema = new mongoose.Schema(
       mimeType: { type: String, default: "" },
       fileSize: { type: Number, default: 0 },
       fileIv: { type: String, default: "" },
+      thumb: { type: String, default: "" },
       relayedDeleted: { type: Boolean, default: false },
       expiresAt: { type: Date, default: null },
     },

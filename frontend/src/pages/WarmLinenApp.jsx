@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.140': [
+    'Real video frame thumbnails on chat bubbles (replaces Android grey poster)',
+    'Slim WhatsApp-style document & attachment bubbles across all file formats',
+  ],
   '1.2.2.139': [
     'Universal AAC video audio compatibility (-c:v copy -c:a aac) for full mobile sound',
     'Streaming faststart video playback across Android & Web receivers',

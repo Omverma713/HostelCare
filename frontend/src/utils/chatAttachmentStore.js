@@ -104,10 +104,77 @@ function postChunkWithProgress(fileId, chunkBlob, token, onChunkLoaded, abortCtr
   });
 }
 
-function isVideoFileMeta(file) {
+export function isVideoFileMeta(file) {
   const mime = String(file?.type || '').toLowerCase();
   const ext = String(file?.name?.split('.').pop() || '').toLowerCase();
   return mime.startsWith('video/') || ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v'].includes(ext);
+}
+
+/**
+ * Captures a crisp 360px JPEG frame from a video File/Blob (~8-15 KB)
+ * so both sender & receiver see a real video frame instead of Android's grey oval poster.
+ */
+export function captureVideoThumbnail(fileOrBlob) {
+  return new Promise((resolve) => {
+    if (!fileOrBlob || typeof document === 'undefined') {
+      resolve('');
+      return;
+    }
+    const url = URL.createObjectURL(fileOrBlob);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+
+    let settled = false;
+    const finish = (dataUrl = '') => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.removeAttribute('src');
+      try { video.load(); } catch (_) {}
+      URL.revokeObjectURL(url);
+      resolve(dataUrl);
+    };
+
+    const timer = setTimeout(() => finish(''), 3500);
+
+    video.onloadeddata = () => {
+      try {
+        const targetTime = Number.isFinite(video.duration) && video.duration > 0.6 ? 0.35 : 0.05;
+        video.currentTime = targetTime;
+      } catch (_) {
+        finish('');
+      }
+    };
+
+    video.onseeked = () => {
+      try {
+        const vw = video.videoWidth || 360;
+        const vh = video.videoHeight || 200;
+        const maxW = 360;
+        const scale = Math.min(1, maxW / vw);
+        const w = Math.max(1, Math.round(vw * scale));
+        const h = Math.max(1, Math.round(vh * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          finish('');
+          return;
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        finish(dataUrl && dataUrl.startsWith('data:image/') ? dataUrl : '');
+      } catch (_) {
+        finish('');
+      }
+    };
+
+    video.onerror = () => finish('');
+    video.src = url;
+  });
 }
 
 /**
@@ -119,6 +186,7 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
   const token = localStorage.getItem('token');
   const videoCompat = isVideoFileMeta(file);
   const fileExt = String(file?.name?.split('.').pop() || '').toLowerCase();
+  const thumbPromise = videoCompat ? captureVideoThumbnail(file) : Promise.resolve('');
 
   const initRes = await fetch(`${API_BASE}/chat/attachments/init`, {
     method: 'POST',
@@ -182,6 +250,7 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
       body: JSON.stringify({ fileId, fileExt }),
     });
     const finData = await finRes.json().catch(() => ({}));
+    const thumb = await thumbPromise;
     if (typeof onProgress === 'function') onProgress({ pct: 100, mbps: 0 });
     return {
       fileId,
@@ -189,6 +258,7 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
       fileExt: finData.fileExt || fileExt || 'mp4',
       mimeType: finData.mimeType || 'video/mp4',
       fileSize: finData.fileSize || file.size,
+      thumb,
       expiresAt,
     };
   }

@@ -5,6 +5,7 @@ import {
   openOrSaveAttachment,
   getExtensionBadgeMeta,
   inferMimeType,
+  captureVideoThumbnail,
 } from '../utils/chatAttachmentStore';
 
 function formatFileSize(bytes) {
@@ -46,6 +47,7 @@ export default function WhatsAppAttachmentCard({
   const [errorMsg, setErrorMsg] = useState('');
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [videoDuration, setVideoDuration] = useState('');
+  const [posterUrl, setPosterUrl] = useState(attachment?.thumb || '');
   const abortRef = useRef(null);
   const videoRef = useRef(null);
 
@@ -75,6 +77,11 @@ export default function WhatsAppAttachmentCard({
         setObjectUrl((prev) => {
           if (prev) URL.revokeObjectURL(prev);
           return URL.createObjectURL(fixedBlob);
+        });
+      }
+      if (isVideo && !attachment?.thumb) {
+        captureVideoThumbnail(fixedBlob).then((captured) => {
+          if (active && captured) setPosterUrl(captured);
         });
       }
     });
@@ -130,6 +137,11 @@ export default function WhatsAppAttachmentCard({
       setLocalRecord(rec);
       if ((isVideo || isAudio) && rec?.blob) {
         setObjectUrl(URL.createObjectURL(rec.blob));
+        if (isVideo && !posterUrl) {
+          captureVideoThumbnail(rec.blob).then((captured) => {
+            if (captured) setPosterUrl(captured);
+          });
+        }
       }
     } catch (err) {
       if (err?.message !== 'Download cancelled') {
@@ -164,11 +176,12 @@ export default function WhatsAppAttachmentCard({
             <video
               ref={videoRef}
               src={objectUrl}
+              poster={posterUrl || undefined}
               controls={isPlayingVideo}
               muted={false}
               playsInline
               preload="metadata"
-              className="wa-video-player"
+              className={isPlayingVideo ? 'wa-video-player' : 'wa-video-player-hidden'}
               onLoadedMetadata={(e) => {
                 e.currentTarget.muted = false;
                 e.currentTarget.volume = 1;
@@ -177,6 +190,13 @@ export default function WhatsAppAttachmentCard({
               }}
               onEnded={() => setIsPlayingVideo(false)}
             />
+            {!isPlayingVideo && (
+              posterUrl ? (
+                <img src={posterUrl} alt="Video preview" className="wa-video-player" />
+              ) : (
+                <div className="wa-video-placeholder wa-video-placeholder-compact" />
+              )
+            )}
             <button
               type="button"
               className="wa-video-save-btn"
@@ -223,6 +243,9 @@ export default function WhatsAppAttachmentCard({
           </>
         ) : (
           <div className="wa-video-placeholder">
+            {posterUrl && (
+              <img src={posterUrl} alt="Video thumbnail" className="wa-video-thumb-blurred" />
+            )}
             <div className="wa-video-scrim" />
             {isPendingUpload || downloading ? (
               <div className="wa-video-center-overlay" onClick={handleCancel}>

@@ -847,6 +847,7 @@ export default function DevChatPage() {
           mimeType: uploadRes.mimeType || fileToSend.mimeType,
           fileSize: uploadRes.fileSize || fileToSend.size,
           fileIv: uploadRes.fileIv !== undefined ? uploadRes.fileIv : 'FRAMED_V1',
+          thumb: uploadRes.thumb || '',
           expiresAt: uploadRes.expiresAt,
         };
         await saveAttachmentLocal({
