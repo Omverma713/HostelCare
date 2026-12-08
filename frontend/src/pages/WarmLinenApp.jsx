@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.132': [
+    'Verification OTA build for Celestial Perimeter Comet floating pill',
+    'Smooth progress perimeter glow & starfield polish',
+  ],
   '1.2.2.131': [
     'Celestial Perimeter Comet floating update pill with twinkling starfield',
     'Smooth canvas perimeter progress glow & scoped zero-conflict styling',
