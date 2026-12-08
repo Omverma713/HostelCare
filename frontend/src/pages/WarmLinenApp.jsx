@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.136': [
+    'WhatsApp-style frameless edge-to-edge video bubble with center play button',
+    'Overlaid HD duration badge & timestamp/ticks directly on video corner',
+  ],
   '1.2.2.135': [
     'Universal Any-File E2EE Attachments up to 2 GB (.pkt, .apk, .docx, .mp4, etc.)',
     'WhatsApp-style circular download progress ring with live MB/s speed & device caching',

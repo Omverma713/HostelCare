@@ -2820,3 +2820,118 @@ body.login-dark-theme .chat-image-preview-bar,
   0% { transform: rotate(-90deg); }
   100% { transform: rotate(270deg); }
 }
+
+
+/* ─── WhatsApp-Exact Edge-to-Edge Video Bubble (Image 2 Style) ─── */
+.wa-video-bubble {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #0b141a;
+  cursor: pointer;
+}
+
+.wa-video-player {
+  width: 100%;
+  max-height: 280px;
+  display: block;
+  object-fit: cover;
+  border-radius: 13px;
+}
+
+.wa-video-placeholder {
+  position: relative;
+  width: 100%;
+  height: 175px;
+  background: linear-gradient(145deg, #16232b, #0d161b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wa-video-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0.08) 45%, transparent 100%);
+  pointer-events: none;
+}
+
+.wa-video-play-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(11, 20, 26, 0.62);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.wa-video-play-btn:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+  background: rgba(11, 20, 26, 0.8);
+}
+
+.wa-video-center-overlay {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.wa-video-speed-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(11, 20, 26, 0.72);
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.wa-video-bottom-left {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.wa-hd-badge {
+  border: 1.4px solid rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+}
+
+.chat-bubble.has-media.media-only {
+  padding: 3px !important;
+  border-radius: 15px !important;
+}
+
+.chat-bubble.has-attachment {
+  padding: 6px 8px !important;
+}

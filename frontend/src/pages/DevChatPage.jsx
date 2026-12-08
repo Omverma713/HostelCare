@@ -27,7 +27,7 @@ import {
   saveAttachmentLocal,
   getExtensionBadgeMeta,
 } from '../utils/chatAttachmentStore';
-import WhatsAppAttachmentCard from '../components/WhatsAppAttachmentCard';
+import WhatsAppAttachmentCard, { isVideoAttachment } from '../components/WhatsAppAttachmentCard';
 import WhatsAppBackButton from '../components/WhatsAppBackButton';
 import { dismissChatNotifications } from '../services/notificationService';
 import { useCall } from '../calling';
@@ -1460,6 +1460,9 @@ export default function DevChatPage() {
                       const isDownloading = downloadingImages[msg._id];
                       const fileSizeStr = formatBytes(msg.mediaSize || mediaData?.size || 283648);
 
+                      const isFileVideo = msg.contentType === 'file' && isVideoAttachment(msg.attachment);
+                      const hasFileCaption = isFileVideo && Boolean(displayText && displayText !== `📎 ${msg.attachment?.fileName}`);
+
                       return (
                         <div
                           key={msg._id || msg.createdAt}
@@ -1470,7 +1473,7 @@ export default function DevChatPage() {
                           onTouchMove={handleTouchEnd}
                         >
                           {!isMine && <span className="chat-sender-name">{msg.senderName}</span>}
-                          <div className={`chat-bubble ${mediaData ? 'has-media' : ''} ${mediaData && !mediaData.caption ? 'media-only' : ''} ${msg.contentType === 'file' ? 'has-attachment' : ''}`}>
+                          <div className={`chat-bubble ${mediaData || isFileVideo ? 'has-media' : ''} ${(mediaData && !mediaData.caption) || (isFileVideo && !hasFileCaption) ? 'media-only' : ''} ${msg.contentType === 'file' && !isFileVideo ? 'has-attachment' : ''}`}>
                             {msg.contentType === 'file' && msg.attachment ? (
                               <div className="wa-attachment-wrap">
                                 <WhatsAppAttachmentCard

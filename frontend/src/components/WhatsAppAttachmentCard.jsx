@@ -14,6 +14,20 @@ function formatFileSize(bytes) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(i >= 2 ? 1 : 0))} ${sizes[i]}`;
 }
 
+function formatDuration(secs) {
+  if (!Number.isFinite(secs) || secs <= 0) return '';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function isVideoAttachment(attachment) {
+  if (!attachment) return false;
+  const mime = String(attachment.mimeType || '').toLowerCase();
+  const ext = String(attachment.fileExt || attachment.fileName?.split('.').pop() || '').toUpperCase();
+  return mime.startsWith('video/') || ['MP4', 'WEBM', 'MOV', 'MKV'].includes(ext);
+}
+
 export default function WhatsAppAttachmentCard({
   attachment,
   ticketId,
@@ -29,7 +43,10 @@ export default function WhatsAppAttachmentCard({
   const [progress, setProgress] = useState(0);
   const [downloadSpeedMbps, setDownloadSpeedMbps] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
+  const [videoDuration, setVideoDuration] = useState('');
   const abortRef = useRef(null);
+  const videoRef = useRef(null);
 
   const fileId = attachment?.fileId || '';
   const fileName = attachment?.fileName || 'Attachment';
@@ -38,12 +55,10 @@ export default function WhatsAppAttachmentCard({
   const fileSize = attachment?.fileSize || 0;
   const badge = getExtensionBadgeMeta(fileExt);
 
-  const isVideo =
-    mimeType.startsWith('video/') || ['MP4', 'WEBM', 'MOV', 'MKV'].includes(fileExt);
+  const isVideo = isVideoAttachment(attachment);
   const isAudio =
     mimeType.startsWith('audio/') || ['MP3', 'WAV', 'OGG', 'M4A'].includes(fileExt);
 
-  // Check local IndexedDB cache on mount (zero server calls if already on phone!)
   useEffect(() => {
     let active = true;
     if (!fileId) return undefined;
@@ -71,6 +86,11 @@ export default function WhatsAppAttachmentCard({
   const handleDownload = async () => {
     if (downloading || isPendingUpload) return;
     if (localRecord) {
+      if (isVideo && videoRef.current) {
+        setIsPlayingVideo(true);
+        videoRef.current.play().catch(() => {});
+        return;
+      }
       openOrSaveAttachment(localRecord);
       return;
     }
@@ -124,31 +144,110 @@ export default function WhatsAppAttachmentCard({
   };
 
   const activePct = isPendingUpload ? uploadProgress : downloading ? progress : 0;
-  const circumference = 100.53; // 2 * Math.PI * 16
+  const circumference = 100.53;
   const dashOffset = circumference - (circumference * Math.max(4, Math.min(100, activePct))) / 100;
 
+  // ─── WHATSAPP-EXACT EDGE-TO-EDGE VIDEO BUBBLE ───────────────────────────────
+  if (isVideo) {
+    return (
+      <div className="wa-video-bubble" onClick={handleDownload}>
+        {localRecord && objectUrl ? (
+          <>
+            <video
+              ref={videoRef}
+              src={objectUrl}
+              controls={isPlayingVideo}
+              playsInline
+              preload="metadata"
+              className="wa-video-player"
+              onLoadedMetadata={(e) => {
+                const dur = formatDuration(e.currentTarget.duration);
+                if (dur) setVideoDuration(dur);
+              }}
+              onEnded={() => setIsPlayingVideo(false)}
+            />
+            {!isPlayingVideo && (
+              <>
+                <div className="wa-video-scrim" />
+                <button
+                  type="button"
+                  className="wa-video-play-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsPlayingVideo(true);
+                    if (videoRef.current) videoRef.current.play().catch(() => {});
+                  }}
+                  aria-label="Play video"
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: '2px' }}>
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
+                </button>
+                <div className="wa-video-bottom-left">
+                  <span className="wa-hd-badge">HD</span>
+                  <span>{videoDuration || formatFileSize(fileSize)}</span>
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="wa-video-placeholder">
+            <div className="wa-video-scrim" />
+            {isPendingUpload || downloading ? (
+              <div className="wa-video-center-overlay" onClick={handleCancel}>
+                <div className="wa-ring-btn active" style={{ width: '48px', height: '48px' }}>
+                  <svg className="wa-ring-svg" viewBox="0 0 38 38" aria-hidden="true">
+                    <circle className="wa-ring-track" cx="19" cy="19" r="16" />
+                    <circle
+                      className="wa-ring-progress"
+                      cx="19"
+                      cy="19"
+                      r="16"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={dashOffset}
+                    />
+                  </svg>
+                  <span className="wa-ring-center" style={{ fontSize: '0.9rem' }}>✕</span>
+                </div>
+                <span className="wa-video-speed-tag">
+                  {activePct}%{(isPendingUpload ? uploadSpeedMbps : downloadSpeedMbps) ? ` • ${isPendingUpload ? uploadSpeedMbps : downloadSpeedMbps} MB/s` : ''}
+                </span>
+              </div>
+            ) : (
+              <div className="wa-video-center-overlay">
+                <button
+                  type="button"
+                  className="download-pill-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDownload();
+                  }}
+                >
+                  <span className="dl-icon">⬇</span>
+                  <span>{formatFileSize(fileSize)}</span>
+                </button>
+                {errorMsg && <span className="wa-video-speed-tag">{errorMsg}</span>}
+              </div>
+            )}
+            <div className="wa-video-bottom-left">
+              <span className="wa-hd-badge">HD</span>
+              <span>{formatFileSize(fileSize)}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ─── DOCUMENT / AUDIO / BINARY CARD (.pkt, .apk, .docx, .pdf, .zip) ────────
   return (
     <div className="wa-file-card">
-      {/* Inline Video / Audio Player once saved locally */}
-      {localRecord && objectUrl && isVideo && (
-        <div className="wa-file-media-box">
-          <video
-            src={objectUrl}
-            controls
-            playsInline
-            preload="metadata"
-            className="wa-file-video-player"
-          />
-        </div>
-      )}
-
       {localRecord && objectUrl && isAudio && (
         <div className="wa-file-media-box">
           <audio src={objectUrl} controls preload="metadata" className="wa-file-audio-player" />
         </div>
       )}
 
-      {/* Main WhatsApp Document Row */}
       <div
         className="wa-file-row"
         onClick={handleDownload}
@@ -158,12 +257,10 @@ export default function WhatsAppAttachmentCard({
           if (e.key === 'Enter' || e.key === ' ') handleDownload();
         }}
       >
-        {/* Dynamic Color Extension Badge */}
         <div className="wa-file-ext-badge" style={{ background: badge.bg }}>
           <span>{badge.label}</span>
         </div>
 
-        {/* File Name + Size / Status */}
         <div className="wa-file-info">
           <div className="wa-file-name" title={fileName}>
             {fileName}
@@ -181,7 +278,6 @@ export default function WhatsAppAttachmentCard({
           </div>
         </div>
 
-        {/* WhatsApp Circular Progress / Download Button */}
         <div className="wa-file-action">
           {isPendingUpload || downloading ? (
             <button
