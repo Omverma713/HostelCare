@@ -56,6 +56,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(CallBridgePlugin.class);
+        registerPlugin(FileBridgePlugin.class);
         super.onCreate(savedInstanceState);
 
         activeInstance = new WeakReference<>(this);

@@ -48,6 +48,7 @@ export default function WhatsAppAttachmentCard({
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [videoDuration, setVideoDuration] = useState('');
   const [posterUrl, setPosterUrl] = useState(attachment?.thumb || '');
+  const [previewModal, setPreviewModal] = useState(null); // { kind: 'text'|'pdf', content: string, url: string }
   const abortRef = useRef(null);
   const videoRef = useRef(null);
 
@@ -61,6 +62,10 @@ export default function WhatsAppAttachmentCard({
   const isVideo = isVideoAttachment(attachment);
   const isAudio =
     mimeType.startsWith('audio/') || ['MP3', 'WAV', 'OGG', 'M4A'].includes(fileExt);
+  const isPdf = mimeType === 'application/pdf' || fileExt === 'PDF';
+  const isTextLike = [
+    'TXT', 'MD', 'JSON', 'CSV', 'LOG', 'PY', 'JS', 'JSX', 'TS', 'TSX', 'HTML', 'CSS', 'XML', 'YML', 'YAML', 'C', 'CPP', 'JAVA', 'SH',
+  ].includes(fileExt);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +101,30 @@ export default function WhatsAppAttachmentCard({
     };
   }, [objectUrl]);
 
+  const openLocalRecord = async (rec) => {
+    if (!rec?.blob) return;
+    const hasNativeBridge = Boolean(window?.Capacitor?.Plugins?.FileBridgePlugin?.beginWrite);
+
+    if (isTextLike && rec.blob.size <= 2 * 1024 * 1024) {
+      const text = await rec.blob.text();
+      setPreviewModal({ kind: 'text', content: text });
+      return;
+    }
+
+    // On Desktop/Web (not native Android), show inline PDF modal
+    const isCapacitorNative = Boolean(window?.Capacitor?.isNativePlatform?.());
+    if (isPdf && !isCapacitorNative) {
+      const url = URL.createObjectURL(new Blob([rec.blob], { type: 'application/pdf' }));
+      setPreviewModal({ kind: 'pdf', url });
+      return;
+    }
+
+    const res = await openOrSaveAttachment(rec);
+    if (isCapacitorNative && !hasNativeBridge && res?.method === 'browser') {
+      setErrorMsg('Saved in app cache. Install latest APK to save/open in phone apps.');
+    }
+  };
+
   const handleDownload = async () => {
     if (downloading || isPendingUpload) return;
     if (localRecord) {
@@ -106,7 +135,7 @@ export default function WhatsAppAttachmentCard({
         videoRef.current.play().catch(() => {});
         return;
       }
-      openOrSaveAttachment(localRecord);
+      await openLocalRecord(localRecord);
       return;
     }
     setErrorMsg('');
@@ -360,7 +389,7 @@ export default function WhatsAppAttachmentCard({
               className="wa-ring-btn saved"
               onClick={(e) => {
                 e.stopPropagation();
-                openOrSaveAttachment(localRecord);
+                openLocalRecord(localRecord);
               }}
               title="Save / Open file"
               aria-label="Save or open file"
@@ -390,6 +419,47 @@ export default function WhatsAppAttachmentCard({
           )}
         </div>
       </div>
+
+      {/* In-App Text / Code / Desktop PDF Preview Modal */}
+      {previewModal && (
+        <div
+          className="wa-preview-backdrop"
+          onClick={() => {
+            if (previewModal.url) URL.revokeObjectURL(previewModal.url);
+            setPreviewModal(null);
+          }}
+        >
+          <div className="wa-preview-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="wa-preview-header">
+              <span className="wa-preview-title">{fileName}</span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="wa-preview-btn"
+                  onClick={() => openOrSaveAttachment(localRecord)}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="wa-preview-btn close"
+                  onClick={() => {
+                    if (previewModal.url) URL.revokeObjectURL(previewModal.url);
+                    setPreviewModal(null);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            {previewModal.kind === 'text' ? (
+              <pre className="wa-preview-code">{previewModal.content}</pre>
+            ) : (
+              <iframe title={fileName} src={previewModal.url} className="wa-preview-pdf" />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

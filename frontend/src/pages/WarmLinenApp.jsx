@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.141': [
+    'In-App Code/Text/PDF viewer modal & Android FileBridge native save/open support',
+    'Direct save to Downloads/HostelCare & FileProvider open for .pdf, .pkt, .apk, .docx',
+  ],
   '1.2.2.140': [
     'Real video frame thumbnails on chat bubbles (replaces Android grey poster)',
     'Slim WhatsApp-style document & attachment bubbles across all file formats',

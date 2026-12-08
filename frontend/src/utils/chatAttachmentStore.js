@@ -441,27 +441,61 @@ export async function downloadAndDecryptAttachment({
   };
 }
 
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const step = 8192;
+  for (let i = 0; i < bytes.byteLength; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + step, bytes.byteLength)));
+  }
+  return btoa(binary);
+}
+
 export async function openOrSaveAttachment(record) {
-  if (!record?.blob) return;
+  if (!record?.blob) return { method: 'none' };
   const resolvedType = inferMimeType(record.fileExt, record.mimeType || record.blob.type);
   const typedBlob =
     record.blob.type === resolvedType
       ? record.blob
       : new Blob([record.blob], { type: resolvedType });
 
-  // On Android WebView / mobile, Web Share API opens native chooser (VLC, MX Player, Files, etc.)
+  // 1. Native Android Capacitor FileBridgePlugin (saves to Downloads/HostelCare + opens in native app!)
+  try {
+    const FileBridge = window?.Capacitor?.Plugins?.FileBridgePlugin;
+    if (FileBridge && typeof FileBridge.beginWrite === 'function') {
+      const { token } = await FileBridge.beginWrite({ fileName: record.fileName || 'hostelcare-file' });
+      const chunkSize = 512 * 1024; // 512 KB base64 chunks
+      const total = typedBlob.size;
+      for (let offset = 0; offset < total; offset += chunkSize) {
+        const slice = typedBlob.slice(offset, Math.min(total, offset + chunkSize));
+        const buf = new Uint8Array(await slice.arrayBuffer());
+        await FileBridge.appendChunk({ token, base64Chunk: uint8ToBase64(buf) });
+      }
+      const res = await FileBridge.finishWrite({
+        token,
+        fileName: record.fileName || 'hostelcare-file',
+        mimeType: resolvedType,
+        openAfterSave: true,
+      });
+      return { method: 'native', ...res };
+    }
+  } catch (err) {
+    console.warn('[AttachmentStore] FileBridgePlugin notice:', err?.message);
+  }
+
+  // 2. Mobile Web Share fallback
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
       const fileObj = new File([typedBlob], record.fileName || 'hostelcare-attachment', { type: resolvedType });
       if (!navigator.canShare || navigator.canShare({ files: [fileObj] })) {
         await navigator.share({ files: [fileObj], title: record.fileName || 'HostelCare Media' });
-        return;
+        return { method: 'share' };
       }
     }
   } catch (err) {
-    if (err?.name === 'AbortError') return;
+    if (err?.name === 'AbortError') return { method: 'cancelled' };
   }
 
+  // 3. Desktop Browser Blob Download
   const url = URL.createObjectURL(typedBlob);
   const a = document.createElement('a');
   a.href = url;
@@ -470,6 +504,7 @@ export async function openOrSaveAttachment(record) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 15000);
+  return { method: 'browser' };
 }
 
 export function getExtensionBadgeMeta(ext = '') {
