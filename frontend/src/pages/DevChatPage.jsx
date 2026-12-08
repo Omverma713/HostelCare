@@ -843,10 +843,10 @@ export default function DevChatPage() {
         uploadedAttachment = {
           fileId: uploadRes.fileId,
           fileName: fileToSend.name,
-          fileExt: fileToSend.ext,
-          mimeType: fileToSend.mimeType,
-          fileSize: fileToSend.size,
-          fileIv: uploadRes.fileIv || 'FRAMED_V1',
+          fileExt: uploadRes.fileExt || fileToSend.ext,
+          mimeType: uploadRes.mimeType || fileToSend.mimeType,
+          fileSize: uploadRes.fileSize || fileToSend.size,
+          fileIv: uploadRes.fileIv !== undefined ? uploadRes.fileIv : 'FRAMED_V1',
           expiresAt: uploadRes.expiresAt,
         };
         await saveAttachmentLocal({

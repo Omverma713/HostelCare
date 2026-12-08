@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.139': [
+    'Universal AAC video audio compatibility (-c:v copy -c:a aac) for full mobile sound',
+    'Streaming faststart video playback across Android & Web receivers',
+  ],
   '1.2.2.138': [
     'Auto-repair cached video Blob MIME types & Android native share/player open',
     'Smooth video playback with full sound via native player fallback',

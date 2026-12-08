@@ -104,11 +104,22 @@ function postChunkWithProgress(fileId, chunkBlob, token, onChunkLoaded, abortCtr
   });
 }
 
+function isVideoFileMeta(file) {
+  const mime = String(file?.type || '').toLowerCase();
+  const ext = String(file?.name?.split('.').pop() || '').toLowerCase();
+  return mime.startsWith('video/') || ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v'].includes(ext);
+}
+
 /**
- * Memory-safe 8 MB chunked E2EE upload supporting up to 2 GB with live % + MB/s speed.
+ * Memory-safe 8 MB chunked upload supporting up to 2 GB with live % + MB/s speed.
+ * Videos automatically run fast AAC audio compatibility transcoding (-c:v copy -c:a aac)
+ * so desktop/VLC/MKV recordings play with 100% sound on Android WebView.
  */
 export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgress, abortRef }) {
   const token = localStorage.getItem('token');
+  const videoCompat = isVideoFileMeta(file);
+  const fileExt = String(file?.name?.split('.').pop() || '').toLowerCase();
+
   const initRes = await fetch(`${API_BASE}/chat/attachments/init`, {
     method: 'POST',
     headers: {
@@ -131,18 +142,19 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
   for (let offset = 0; offset < totalBytes; offset += chunkSize) {
     const end = Math.min(totalBytes, offset + chunkSize);
     const slice = file.slice(offset, end);
-    const rawBuf = new Uint8Array(await slice.arrayBuffer());
-    const framedBlob = await encryptFramedChunk(rawBuf, ticketId, e2eeSalt);
+    const chunkBlob = videoCompat
+      ? slice
+      : await encryptFramedChunk(new Uint8Array(await slice.arrayBuffer()), ticketId, e2eeSalt);
 
     const chunkRawSize = end - offset;
     await postChunkWithProgress(
       fileId,
-      framedBlob,
+      chunkBlob,
       token,
       (loadedInChunk) => {
         if (typeof onProgress === 'function') {
           const approxDone = Math.min(totalBytes, uploadedRawBytes + Math.min(chunkRawSize, loadedInChunk));
-          const pct = Math.min(99, Math.round((approxDone / totalBytes) * 100));
+          const pct = Math.min(videoCompat ? 96 : 99, Math.round((approxDone / totalBytes) * 100));
           const elapsedSec = Math.max(0.15, (performance.now() - startedAt) / 1000);
           const mbps = Number((approxDone / (1024 * 1024) / elapsedSec).toFixed(1));
           onProgress({ pct, mbps });
@@ -153,14 +165,35 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
 
     uploadedRawBytes = end;
     if (typeof onProgress === 'function') {
-      const pct = Math.min(100, Math.round((uploadedRawBytes / totalBytes) * 100));
+      const pct = Math.min(videoCompat ? 97 : 100, Math.round((uploadedRawBytes / totalBytes) * 100));
       const elapsedSec = Math.max(0.15, (performance.now() - startedAt) / 1000);
       const mbps = Number((uploadedRawBytes / (1024 * 1024) / elapsedSec).toFixed(1));
       onProgress({ pct, mbps });
     }
   }
 
-  return { fileId, fileIv: 'FRAMED_V1', expiresAt };
+  if (videoCompat) {
+    const finRes = await fetch(`${API_BASE}/chat/attachments/finalize-video`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ fileId, fileExt }),
+    });
+    const finData = await finRes.json().catch(() => ({}));
+    if (typeof onProgress === 'function') onProgress({ pct: 100, mbps: 0 });
+    return {
+      fileId,
+      fileIv: '',
+      fileExt: finData.fileExt || fileExt || 'mp4',
+      mimeType: finData.mimeType || 'video/mp4',
+      fileSize: finData.fileSize || file.size,
+      expiresAt,
+    };
+  }
+
+  return { fileId, fileIv: 'FRAMED_V1', fileExt, mimeType: file.type, fileSize: file.size, expiresAt };
 }
 
 /**
@@ -274,6 +307,21 @@ export async function downloadAndDecryptAttachment({
 
     const resolvedMime = inferMimeType(fileExt, mimeType);
     finalBlob = new Blob(decryptedParts, { type: resolvedMime });
+  } else if (!fileIv && response.body?.getReader) {
+    // High-speed streaming download for AAC-compatible video files
+    const reader = response.body.getReader();
+    const parts = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (value && value.byteLength > 0) {
+        receivedBytes += value.byteLength;
+        parts.push(new Blob([value]));
+        emitProg();
+      }
+      if (done) break;
+    }
+    const resolvedMime = inferMimeType(fileExt, mimeType);
+    finalBlob = new Blob(parts, { type: resolvedMime });
   } else {
     // Legacy single-IV or non-streaming fallback
     const buf = await response.arrayBuffer();

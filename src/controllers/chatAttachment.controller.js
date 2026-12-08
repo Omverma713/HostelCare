@@ -1,9 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
+const { execFile } = require("child_process");
 const multer = require("multer");
 const ChatTicket = require("../models/chatTicket.model");
 const ChatMessage = require("../models/chatMessage.model");
+
+let FFMPEG_BIN = "ffmpeg";
+try {
+  const staticBin = require("ffmpeg-static");
+  if (staticBin) FFMPEG_BIN = staticBin;
+} catch (_) {}
 
 const TEMP_RELAY_DIR = path.resolve(__dirname, "../../uploads/chat-temp-relay");
 const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB max attachment size
@@ -358,9 +365,114 @@ async function ackChatAttachmentDelivery(req, res) {
   }
 }
 
+/**
+ * POST /api/v1/chat/attachments/finalize-video
+ * Fast audio-only AAC transcode (-c:v copy -c:a aac -movflags +faststart) so any
+ * desktop/VLC/MKV/MOV video plays with full sound inside Android WebView & Web browsers.
+ */
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    execFile(FFMPEG_BIN, args, { timeout: 5 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 }, (err, _stdout, stderr) => {
+      if (err) {
+        reject(new Error(stderr || err.message));
+      } else {
+        resolve();
+      }
+    });
+  });
+}
+
+async function finalizeVideoAttachment(req, res) {
+  const fileId = typeof req.body?.fileId === "string" ? req.body.fileId.trim() : "";
+  const rawExt = typeof req.body?.fileExt === "string" ? req.body.fileExt.trim().toLowerCase().replace(/[^a-z0-9]/g, "") : "mp4";
+  const safeExt = ["mp4", "mkv", "mov", "webm", "avi", "m4v"].includes(rawExt) ? rawExt : "mp4";
+
+  const session = pendingChunkSessions.get(fileId);
+  const relayPath = getRelayFilePath(fileId);
+
+  if (!session || !relayPath || !fs.existsSync(relayPath)) {
+    return res.status(400).json({ success: false, message: "Invalid or expired video upload session." });
+  }
+  if (session.userId !== String(req.user.id)) {
+    return res.status(403).json({ success: false, message: "Unauthorized video finalize request." });
+  }
+
+  const inPath = path.resolve(TEMP_RELAY_DIR, `${fileId}_raw.${safeExt}`);
+  const outPath = path.resolve(TEMP_RELAY_DIR, `${fileId}_aac.mp4`);
+
+  try {
+    fs.renameSync(relayPath, inPath);
+
+    try {
+      // Fast path: keep original video track untouched, re-encode audio to stereo AAC + faststart
+      await runFfmpeg([
+        "-y",
+        "-i", inPath,
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-ac", "2",
+        "-movflags", "+faststart",
+        outPath,
+      ]);
+    } catch (_) {
+      // Fallback path if input video codec isn't MP4-copyable (e.g. VP8/VP9 .webm or .avi)
+      await runFfmpeg([
+        "-y",
+        "-i", inPath,
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "24",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-ac", "2",
+        "-movflags", "+faststart",
+        outPath,
+      ]);
+    }
+
+    fs.renameSync(outPath, relayPath);
+    if (fs.existsSync(inPath)) fs.unlinkSync(inPath);
+    const stat = fs.statSync(relayPath);
+
+    return res.status(200).json({
+      success: true,
+      fileId,
+      fileSize: stat.size,
+      fileExt: "mp4",
+      mimeType: "video/mp4",
+      fileIv: "",
+    });
+  } catch (err) {
+    console.warn("[ChatAttachment] ffmpeg finalize fallback:", err.message);
+    try {
+      if (!fs.existsSync(relayPath) && fs.existsSync(inPath)) {
+        fs.renameSync(inPath, relayPath);
+      }
+      if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
+    } catch (_) {}
+    const stat = fs.existsSync(relayPath) ? fs.statSync(relayPath) : { size: 0 };
+    return res.status(200).json({
+      success: true,
+      fileId,
+      fileSize: stat.size,
+      fileExt: safeExt,
+      mimeType: safeExt === "webm" ? "video/webm" : "video/mp4",
+      fileIv: "",
+      transcoded: false,
+    });
+  }
+}
+
 module.exports = {
   initChunkedAttachment,
   uploadAttachmentChunk,
+  finalizeVideoAttachment,
   uploadChatAttachment,
   downloadChatAttachment,
   ackChatAttachmentDelivery,

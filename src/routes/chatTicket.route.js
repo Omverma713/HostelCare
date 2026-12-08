@@ -20,6 +20,7 @@ const {
 const {
   initChunkedAttachment,
   uploadAttachmentChunk,
+  finalizeVideoAttachment,
   uploadChatAttachment,
   downloadChatAttachment,
   ackChatAttachmentDelivery,
@@ -43,6 +44,7 @@ router.post("/tickets/:ticketId/rating", rateTicket);
 // Universal Mobile-First Temp-Relay File Attachments (any format up to 2 GB via 8MB chunked relay)
 router.post("/attachments/init", initChunkedAttachment);
 router.post("/attachments/chunk", uploadAttachmentChunk);
+router.post("/attachments/finalize-video", finalizeVideoAttachment);
 router.post("/attachments/upload", uploadChatAttachment);
 router.get("/attachments/:fileId", downloadChatAttachment);
 router.post("/attachments/:fileId/ack", ackChatAttachmentDelivery);
