@@ -21,3 +21,5 @@ pac backend/
 public/notice-cache/
 
 *.pdf
+
+uploads/

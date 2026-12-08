@@ -295,6 +295,75 @@ export async function batchDecryptMessages(messages, ticketId, e2eeSalt) {
 }
 
 /**
+ * Encrypts raw binary ArrayBuffer (any file: .pkt, .apk, .mp4, .docx, etc.) using AES-256-GCM.
+ */
+export async function encryptBinaryBuffer(arrayBuffer, ticketId, e2eeSalt = "hostelcare_default_salt") {
+  const key = await getDerivedTicketKey(ticketId, e2eeSalt);
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const cipherBuffer = await window.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    arrayBuffer
+  );
+  return {
+    encryptedBlob: new Blob([cipherBuffer], { type: "application/octet-stream" }),
+    ivBase64: bufferToBase64(iv),
+  };
+}
+
+/**
+ * Decrypts encrypted binary ArrayBuffer back to original file bytes.
+ */
+export async function decryptBinaryBuffer(cipherBuffer, ivBase64, ticketId, e2eeSalt = "hostelcare_default_salt") {
+  const iv = base64ToBuffer(ivBase64);
+  for (const iters of [100000, 10000]) {
+    try {
+      const key = await getDerivedTicketKey(ticketId, e2eeSalt, iters);
+      return await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBuffer);
+    } catch (_) {}
+  }
+  throw new Error("Unable to decrypt attachment with ticket key.");
+}
+
+/**
+ * Encrypts a single chunk (<= 8MB) with a 20-byte frame header:
+ * [4B 'HC1!'][4B uint32LE (12 + cipherLen)][12B iv][ciphertext]
+ */
+export async function encryptFramedChunk(uint8Chunk, ticketId, e2eeSalt = "hostelcare_default_salt") {
+  const key = await getDerivedTicketKey(ticketId, e2eeSalt);
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const cipherBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, uint8Chunk);
+  const cipherBytes = new Uint8Array(cipherBuffer);
+
+  const payloadLen = 12 + cipherBytes.byteLength;
+  const framed = new Uint8Array(8 + payloadLen);
+  // Magic 'HC1!'
+  framed[0] = 0x48;
+  framed[1] = 0x43;
+  framed[2] = 0x31;
+  framed[3] = 0x21;
+  new DataView(framed.buffer).setUint32(4, payloadLen, true);
+  framed.set(iv, 8);
+  framed.set(cipherBytes, 20);
+  return new Blob([framed], { type: "application/octet-stream" });
+}
+
+/**
+ * Decrypts a single framed payload ([12B iv][ciphertext]) using ticket key.
+ */
+export async function decryptFramedPayload(payloadBytes, ticketId, e2eeSalt = "hostelcare_default_salt") {
+  const iv = payloadBytes.subarray(0, 12);
+  const cipher = payloadBytes.subarray(12);
+  for (const iters of [100000, 10000]) {
+    try {
+      const key = await getDerivedTicketKey(ticketId, e2eeSalt, iters);
+      return await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+    } catch (_) {}
+  }
+  throw new Error("Unable to decrypt framed attachment chunk.");
+}
+
+/**
  * Clear Decryption Cache
  */
 export function clearE2eeCache() {

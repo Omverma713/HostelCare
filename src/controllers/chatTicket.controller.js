@@ -350,6 +350,16 @@ async function flushChatTicket(req, res) {
       });
     }
 
+    const attachmentMsgs = await ChatMessage.find({ ticketId, "attachment.fileId": { $ne: "" } })
+      .select("attachment.fileId")
+      .lean();
+    if (attachmentMsgs.length > 0) {
+      const { deleteRelayFile } = require("./chatAttachment.controller");
+      for (const m of attachmentMsgs) {
+        if (m.attachment?.fileId) deleteRelayFile(m.attachment.fileId);
+      }
+    }
+
     const delMessages = await ChatMessage.deleteMany({ ticketId });
     await ChatTicket.deleteOne({ ticketId });
 
@@ -424,7 +434,7 @@ async function rateTicket(req, res) {
 async function sendTicketMessage(req, res) {
   try {
     const { ticketId } = req.params;
-    const { encryptedContent, iv, contentType = "text", previewText = "" } = req.body;
+    const { encryptedContent, iv, authTag = "", contentType = "text", previewText = "", mediaSize = 0, attachment = null } = req.body;
     const user = req.user;
 
     if (!ticketId || !encryptedContent || !iv) {
@@ -459,6 +469,20 @@ async function sendTicketMessage(req, res) {
       });
     }
 
+    const safeAttachment =
+      contentType === "file" && attachment && typeof attachment === "object"
+        ? {
+            fileId: typeof attachment.fileId === "string" ? attachment.fileId.trim().slice(0, 80) : "",
+            fileName: typeof attachment.fileName === "string" ? attachment.fileName.trim().slice(0, 180) : "file",
+            fileExt: typeof attachment.fileExt === "string" ? attachment.fileExt.trim().toLowerCase().slice(0, 16) : "",
+            mimeType: typeof attachment.mimeType === "string" ? attachment.mimeType.trim().slice(0, 120) : "application/octet-stream",
+            fileSize: Number(attachment.fileSize) || 0,
+            fileIv: typeof attachment.fileIv === "string" ? attachment.fileIv.trim().slice(0, 64) : "",
+            relayedDeleted: false,
+            expiresAt: attachment.expiresAt ? new Date(attachment.expiresAt) : new Date(Date.now() + 48 * 60 * 60 * 1000),
+          }
+        : undefined;
+
     const message = await ChatMessage.create({
       ticketId,
       sender: user.id || user._id,
@@ -466,14 +490,17 @@ async function sendTicketMessage(req, res) {
       senderName: user.name,
       encryptedContent,
       iv,
+      authTag: authTag || "",
       contentType,
+      mediaSize: Number(mediaSize) || safeAttachment?.fileSize || 0,
+      ...(safeAttachment ? { attachment: safeAttachment } : {}),
       read: false,
       delivered: false,
     });
 
     const currentPreview = previewText && previewText.trim()
       ? (contentType === "image" ? (previewText.startsWith("📷") ? previewText : `📷 ${previewText}`) : previewText.trim())
-      : (contentType === "image" ? "📷 Image" : "New message");
+      : (contentType === "image" ? "📷 Image" : contentType === "file" ? `📎 ${safeAttachment?.fileName || "Attachment"}` : "New message");
 
     ticket.lastMessage = {
       preview: currentPreview,

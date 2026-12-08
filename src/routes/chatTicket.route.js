@@ -17,6 +17,13 @@ const {
   flushChatTicket,
   testChatPush,
 } = require("../controllers/chatTicket.controller");
+const {
+  initChunkedAttachment,
+  uploadAttachmentChunk,
+  uploadChatAttachment,
+  downloadChatAttachment,
+  ackChatAttachmentDelivery,
+} = require("../controllers/chatAttachment.controller");
 
 // All chat ticket operations require authenticated user sessions
 router.use(authMiddleware);
@@ -32,6 +39,13 @@ router.delete("/tickets/:ticketId/messages/:messageId", deleteMessage);
 router.patch("/tickets/:ticketId/status", updateTicketStatus);
 router.delete("/tickets/:ticketId/flush", flushChatTicket);
 router.post("/tickets/:ticketId/rating", rateTicket);
+
+// Universal Mobile-First Temp-Relay File Attachments (any format up to 2 GB via 8MB chunked relay)
+router.post("/attachments/init", initChunkedAttachment);
+router.post("/attachments/chunk", uploadAttachmentChunk);
+router.post("/attachments/upload", uploadChatAttachment);
+router.get("/attachments/:fileId", downloadChatAttachment);
+router.post("/attachments/:fileId/ack", ackChatAttachmentDelivery);
 
 // Super Admin Dev Chat Notification Controls
 router.get("/notifications/config", requireSuperAdmin, getChatNotificationConfig);

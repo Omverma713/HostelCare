@@ -2662,3 +2662,161 @@ body.login-dark-theme .chat-image-preview-bar,
   background: #231E1A !important;
   border: 1px solid #383028 !important;
 }
+
+
+/* ─── Universal Any-File Attachment Card & WhatsApp Circular Progress Animation ─── */
+.chat-bubble.has-attachment {
+  min-width: 240px;
+  max-width: 320px;
+}
+
+.wa-file-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wa-file-media-box {
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.wa-file-video-player {
+  width: 100%;
+  max-height: 220px;
+  display: block;
+  border-radius: 10px;
+}
+
+.wa-file-audio-player {
+  width: 100%;
+  height: 38px;
+  display: block;
+}
+
+.wa-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.wa-file-row:hover {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.wa-file-ext-badge {
+  width: 40px;
+  height: 44px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+.wa-file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-file-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.wa-file-sub {
+  font-size: 0.7rem;
+  opacity: 0.78;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-file-action {
+  flex-shrink: 0;
+}
+
+.wa-ring-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, background 0.18s ease;
+}
+
+.wa-ring-btn:hover {
+  transform: scale(1.05);
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.wa-ring-btn.active {
+  border-color: transparent;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.wa-ring-btn.saved {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.wa-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  animation: waRingSpin 1.8s linear infinite;
+}
+
+.wa-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 2.6;
+}
+
+.wa-ring-progress {
+  fill: none;
+  stroke: #25d366;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.22s ease;
+}
+
+.wa-ring-center {
+  position: relative;
+  z-index: 2;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+@keyframes waRingSpin {
+  0% { transform: rotate(-90deg); }
+  100% { transform: rotate(270deg); }
+}

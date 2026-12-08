@@ -22,6 +22,12 @@ import {
   batchDecryptMessages,
   getDeviceIdentityKey,
 } from '../utils/e2eeCrypto';
+import {
+  uploadFileChunkedE2EE,
+  saveAttachmentLocal,
+  getExtensionBadgeMeta,
+} from '../utils/chatAttachmentStore';
+import WhatsAppAttachmentCard from '../components/WhatsAppAttachmentCard';
 import WhatsAppBackButton from '../components/WhatsAppBackButton';
 import { dismissChatNotifications } from '../services/notificationService';
 import { useCall } from '../calling';
@@ -118,6 +124,8 @@ export default function DevChatPage() {
   // Input & Media Attachment State
   const [inputText, setInputText] = useState('');
   const [selectedImage, setSelectedImage] = useState(null); // { dataUrl, name, size }
+  const [selectedFile, setSelectedFile] = useState(null); // { file, name, size, ext, mimeType }
+  const [uploadingFileProgress, setUploadingFileProgress] = useState({}); // { [tempId]: pct }
   const [zoomedImage, setZoomedImage] = useState(null); // Fullscreen lightbox
   const [sending, setSending] = useState(false);
   const [isNewTicketModalOpen, setIsNewTicketModalOpen] = useState(false);
@@ -241,7 +249,25 @@ export default function DevChatPage() {
   const handleFileSelect = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      processImageFile(file);
+      if (file.type && file.type.startsWith('image/')) {
+        setSelectedFile(null);
+        processImageFile(file);
+      } else {
+        if (file.size > 2 * 1024 * 1024 * 1024) {
+          triggerToast('error', 'Maximum attachment size is 2 GB.', 'File Too Large');
+          e.target.value = '';
+          return;
+        }
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        setSelectedImage(null);
+        setSelectedFile({
+          file,
+          name: file.name,
+          size: file.size,
+          ext,
+          mimeType: file.type || 'application/octet-stream',
+        });
+      }
     }
     e.target.value = '';
   };
@@ -719,11 +745,14 @@ export default function DevChatPage() {
     if (e) e.preventDefault();
     const hasText = Boolean(inputText.trim());
     const hasImage = Boolean(selectedImage);
-    if ((!hasText && !hasImage) || !activeTicket || sending) return;
+    const hasFile = Boolean(selectedFile);
+    if ((!hasText && !hasImage && !hasFile) || !activeTicket || sending) return;
 
     let textToSend = inputText.trim();
     const imageToSend = selectedImage ? selectedImage.dataUrl : null;
+    const fileToSend = selectedFile ? { ...selectedFile } : null;
     const isImageMessage = Boolean(imageToSend);
+    const isFileMessage = Boolean(fileToSend);
 
     let rawPayload = textToSend;
     let previewText = textToSend;
@@ -733,10 +762,14 @@ export default function DevChatPage() {
         caption: textToSend,
       });
       previewText = textToSend ? `📷 ${textToSend}` : '📷 Shared Screenshot';
+    } else if (isFileMessage) {
+      rawPayload = textToSend || `📎 ${fileToSend.name}`;
+      previewText = `📎 ${fileToSend.name}`;
     }
 
     setInputText('');
     setSelectedImage(null);
+    setSelectedFile(null);
     if (textareaRef.current) {
       textareaRef.current.style.height = '42px';
     }
@@ -745,7 +778,7 @@ export default function DevChatPage() {
 
     // 1. Optimistic message preview (zero delay for sender with WhatsApp 🕒 Clock)
     const tempId = `temp_${Date.now()}`;
-    const imageSize = selectedImage ? selectedImage.size : 0;
+    const imageSize = selectedImage ? selectedImage.size : (isFileMessage ? fileToSend.size : 0);
     const optimisticMessage = {
       _id: tempId,
       ticketId: activeTicket.ticketId,
@@ -753,8 +786,20 @@ export default function DevChatPage() {
       senderRole: user?.role || 'student',
       senderName: user?.name || 'You',
       text: rawPayload,
-      contentType: isImageMessage ? 'image' : 'text',
+      contentType: isFileMessage ? 'file' : isImageMessage ? 'image' : 'text',
       mediaSize: imageSize,
+      ...(isFileMessage
+        ? {
+            attachment: {
+              fileId: '',
+              fileName: fileToSend.name,
+              fileExt: fileToSend.ext,
+              mimeType: fileToSend.mimeType,
+              fileSize: fileToSend.size,
+              fileIv: '',
+            },
+          }
+        : {}),
       status: 'pending',
       read: false,
       delivered: false,
@@ -786,6 +831,39 @@ export default function DevChatPage() {
     );
 
     try {
+      let uploadedAttachment = null;
+      if (isFileMessage) {
+        setUploadingFileProgress((prev) => ({ ...prev, [tempId]: { pct: 2, mbps: 0 } }));
+        const uploadRes = await uploadFileChunkedE2EE({
+          file: fileToSend.file,
+          ticketId: activeTicket.ticketId,
+          e2eeSalt: activeTicket.e2eeSalt,
+          onProgress: (info) => setUploadingFileProgress((prev) => ({ ...prev, [tempId]: info })),
+        });
+        uploadedAttachment = {
+          fileId: uploadRes.fileId,
+          fileName: fileToSend.name,
+          fileExt: fileToSend.ext,
+          mimeType: fileToSend.mimeType,
+          fileSize: fileToSend.size,
+          fileIv: uploadRes.fileIv || 'FRAMED_V1',
+          expiresAt: uploadRes.expiresAt,
+        };
+        await saveAttachmentLocal({
+          fileId: uploadRes.fileId,
+          blob: fileToSend.file,
+          fileName: fileToSend.name,
+          fileExt: fileToSend.ext,
+          mimeType: fileToSend.mimeType,
+          fileSize: fileToSend.size,
+        });
+        setUploadingFileProgress((prev) => {
+          const next = { ...prev };
+          delete next[tempId];
+          return next;
+        });
+      }
+
       // 2. Client-side E2EE encryption using Web Crypto AES-256-GCM
       const { encryptedContent, iv, authTag } = await encryptMessage(
         rawPayload,
@@ -795,9 +873,13 @@ export default function DevChatPage() {
 
       const pushPreviewSnippet = isImageMessage
         ? '📷 Photo'
-        : (typeof rawPayload === 'string' && rawPayload.length > 100
-            ? rawPayload.slice(0, 97) + '...'
-            : rawPayload);
+        : isFileMessage
+          ? `📎 ${fileToSend.name}`
+          : (typeof rawPayload === 'string' && rawPayload.length > 100
+              ? rawPayload.slice(0, 97) + '...'
+              : rawPayload);
+
+      const msgContentType = isFileMessage ? 'file' : isImageMessage ? 'image' : 'text';
 
       try {
         const ack = await sendChatMessage({
@@ -805,9 +887,10 @@ export default function DevChatPage() {
           encryptedContent,
           iv,
           authTag,
-          contentType: isImageMessage ? 'image' : 'text',
+          contentType: msgContentType,
           mediaSize: imageSize,
           previewText: pushPreviewSnippet,
+          ...(uploadedAttachment ? { attachment: uploadedAttachment } : {}),
         });
         if (ack && ack.messageId) {
           setMessages((prev) =>
@@ -820,6 +903,7 @@ export default function DevChatPage() {
                     delivered: ack.message?.delivered || false,
                     read: false,
                     mediaSize: imageSize,
+                    ...(uploadedAttachment ? { attachment: uploadedAttachment } : {}),
                   }
                 : m
             )
@@ -834,9 +918,10 @@ export default function DevChatPage() {
           encryptedContent,
           iv,
           authTag,
-          contentType: isImageMessage ? 'image' : 'text',
+          contentType: msgContentType,
           mediaSize: imageSize,
           previewText: pushPreviewSnippet,
+          ...(uploadedAttachment ? { attachment: uploadedAttachment } : {}),
         });
         if (res.success && res.message) {
           const finalId = res.message._id || tempId;
@@ -1385,8 +1470,23 @@ export default function DevChatPage() {
                           onTouchMove={handleTouchEnd}
                         >
                           {!isMine && <span className="chat-sender-name">{msg.senderName}</span>}
-                          <div className={`chat-bubble ${mediaData ? 'has-media' : ''} ${mediaData && !mediaData.caption ? 'media-only' : ''}`}>
-                            {mediaData ? (
+                          <div className={`chat-bubble ${mediaData ? 'has-media' : ''} ${mediaData && !mediaData.caption ? 'media-only' : ''} ${msg.contentType === 'file' ? 'has-attachment' : ''}`}>
+                            {msg.contentType === 'file' && msg.attachment ? (
+                              <div className="wa-attachment-wrap">
+                                <WhatsAppAttachmentCard
+                                  attachment={msg.attachment}
+                                  ticketId={activeTicket?.ticketId}
+                                  e2eeSalt={activeTicket?.e2eeSalt}
+                                  isMine={isMine}
+                                  isPendingUpload={Boolean(isMine && msg.status === 'pending')}
+                                  uploadProgress={uploadingFileProgress[msg._id]?.pct || 0}
+                                  uploadSpeedMbps={uploadingFileProgress[msg._id]?.mbps || 0}
+                                />
+                                {displayText && displayText !== `📎 ${msg.attachment.fileName}` && (
+                                  <div className="chat-bubble-text" style={{ marginTop: '6px' }}>{displayText}</div>
+                                )}
+                              </div>
+                            ) : mediaData ? (
                               <div className="chat-media-wrapper">
                                 <div style={{ position: 'relative' }}>
                                   <img
@@ -1510,6 +1610,33 @@ export default function DevChatPage() {
                     </div>
                   )}
 
+                  {selectedFile && (() => {
+                    const badge = getExtensionBadgeMeta(selectedFile.ext);
+                    return (
+                      <div className="selected-image-preview-bar">
+                        <div className="preview-thumb-box" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div className="wa-file-ext-badge" style={{ background: badge.bg, width: '38px', height: '38px', fontSize: '0.68rem' }}>
+                            <span>{badge.label}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-remove-preview"
+                            onClick={() => setSelectedFile(null)}
+                            title="Remove file"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <div className="preview-meta">
+                          <span className="preview-filename">{selectedFile.name}</span>
+                          <span className="preview-filesize">
+                            {formatBytes(selectedFile.size)} • Ready to send (Encrypted)
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Feature 3: Resolved Ticket Chat Lock for Students */}
                   {activeTicket?.status === 'resolved' && !isDeveloper ? (
                     <div className="ticket-resolved-lock-banner">
@@ -1537,7 +1664,7 @@ export default function DevChatPage() {
                     <input
                       type="file"
                       ref={fileInputRef}
-                      accept="image/*"
+                      accept="*/*"
                       style={{ display: 'none' }}
                       onChange={handleFileSelect}
                       id="chat-file-input"
@@ -1597,7 +1724,7 @@ export default function DevChatPage() {
                       type="submit"
                       className="btn-send-message"
                       id="btn-send-chat-msg"
-                      disabled={(!inputText.trim() && !selectedImage) || sending}
+                      disabled={(!inputText.trim() && !selectedImage && !selectedFile) || sending}
                       title="Send message"
                     >
                       {sending ? '...' : <span className="send-arrow-icon">➤</span>}

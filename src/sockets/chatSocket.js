@@ -419,7 +419,16 @@ function initChatSocket(httpServer) {
      */
     socket.on("send_message", async (data, ack) => {
       try {
-        const { ticketId, encryptedContent, iv, authTag, contentType = "text", mediaSize = 0, previewText = "" } = data;
+        const {
+          ticketId,
+          encryptedContent,
+          iv,
+          authTag,
+          contentType = "text",
+          mediaSize = 0,
+          previewText = "",
+          attachment = null,
+        } = data;
 
         if (!ticketId || !encryptedContent || !iv) {
           if (ack) ack({ success: false, error: "Missing required encrypted message payload" });
@@ -456,6 +465,20 @@ function initChatSocket(httpServer) {
         const isDelivered = isPartnerOnline;
         const now = new Date();
 
+        const safeAttachment =
+          contentType === "file" && attachment && typeof attachment === "object"
+            ? {
+                fileId: typeof attachment.fileId === "string" ? attachment.fileId.trim().slice(0, 80) : "",
+                fileName: typeof attachment.fileName === "string" ? attachment.fileName.trim().slice(0, 180) : "file",
+                fileExt: typeof attachment.fileExt === "string" ? attachment.fileExt.trim().toLowerCase().slice(0, 16) : "",
+                mimeType: typeof attachment.mimeType === "string" ? attachment.mimeType.trim().slice(0, 120) : "application/octet-stream",
+                fileSize: Number(attachment.fileSize) || 0,
+                fileIv: typeof attachment.fileIv === "string" ? attachment.fileIv.trim().slice(0, 64) : "",
+                relayedDeleted: false,
+                expiresAt: attachment.expiresAt ? new Date(attachment.expiresAt) : new Date(Date.now() + 48 * 60 * 60 * 1000),
+              }
+            : undefined;
+
         // Create persistent encrypted message record with delivery tracking
         const msg = await ChatMessage.create({
           ticketId,
@@ -466,7 +489,8 @@ function initChatSocket(httpServer) {
           iv,
           authTag: authTag || "",
           contentType,
-          mediaSize: Number(mediaSize) || 0,
+          mediaSize: Number(mediaSize) || safeAttachment?.fileSize || 0,
+          ...(safeAttachment ? { attachment: safeAttachment } : {}),
           delivered: isDelivered,
           deliveredAt: isDelivered ? now : null,
           read: false,
@@ -475,7 +499,11 @@ function initChatSocket(httpServer) {
         // Update ticket preview & unread counts with clean preview
         const currentPreview = previewText && previewText.trim()
           ? (contentType === "image" ? (previewText.startsWith("📷") ? previewText : `📷 ${previewText}`) : previewText.trim())
-          : (contentType === "image" ? "📷 Image" : "New message");
+          : (contentType === "image"
+              ? "📷 Image"
+              : contentType === "file"
+                ? `📎 ${safeAttachment?.fileName || "Attachment"}`
+                : "New message");
 
         ticket.lastMessage = {
           preview: currentPreview,
@@ -517,6 +545,7 @@ function initChatSocket(httpServer) {
           authTag: msg.authTag,
           contentType: msg.contentType,
           mediaSize: msg.mediaSize,
+          attachment: msg.attachment && msg.attachment.fileId ? msg.attachment : undefined,
           isEdited: false,
           isDeleted: false,
           delivered: msg.delivered,

@@ -42,8 +42,18 @@ const chatMessageSchema = new mongoose.Schema(
     },
     contentType: {
       type: String,
-      enum: ["text", "code", "system", "image"],
+      enum: ["text", "code", "system", "image", "file"],
       default: "text",
+    },
+    attachment: {
+      fileId: { type: String, default: "" },
+      fileName: { type: String, default: "" },
+      fileExt: { type: String, default: "" },
+      mimeType: { type: String, default: "" },
+      fileSize: { type: Number, default: 0 },
+      fileIv: { type: String, default: "" },
+      relayedDeleted: { type: Boolean, default: false },
+      expiresAt: { type: Date, default: null },
     },
     read: {
       type: Boolean,

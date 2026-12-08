@@ -1,0 +1,343 @@
+import { encryptFramedChunk, decryptFramedPayload, decryptBinaryBuffer } from './e2eeCrypto';
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? 'https://api.hostelcare.live/api/v1' : '/api/v1');
+
+const DB_NAME = 'hc_chat_attachments_v1';
+const STORE_NAME = 'files';
+const INDEXEDDB_SAFE_MAX_BYTES = 250 * 1024 * 1024; // 250 MB safe WebView IndexedDB cache cap
+
+function openAttachmentDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'fileId' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Failed to open attachment DB'));
+  });
+}
+
+export async function saveAttachmentLocal({ fileId, blob, fileName, fileExt, mimeType, fileSize }) {
+  if (!blob || blob.size > INDEXEDDB_SAFE_MAX_BYTES) return false;
+  try {
+    const db = await openAttachmentDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({
+        fileId,
+        blob,
+        fileName,
+        fileExt,
+        mimeType,
+        fileSize,
+        savedAt: Date.now(),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch (err) {
+    console.warn('[AttachmentStore] saveAttachmentLocal skipped (quota/size):', err?.message);
+    return false;
+  }
+}
+
+export async function getAttachmentLocal(fileId) {
+  if (!fileId) return null;
+  try {
+    const db = await openAttachmentDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(fileId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+function postChunkWithProgress(fileId, chunkBlob, token, onChunkLoaded, abortCtrlRef) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    if (abortCtrlRef) abortCtrlRef.current = () => xhr.abort();
+
+    xhr.open('POST', `${API_BASE}/chat/attachments/chunk`, true);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && typeof onChunkLoaded === 'function') {
+        onChunkLoaded(ev.loaded);
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+          resolve(data);
+        } else {
+          reject(new Error(data.message || `Chunk upload failed (${xhr.status})`));
+        }
+      } catch (_) {
+        reject(new Error(`Chunk upload failed (${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error during chunk upload'));
+    xhr.onabort = () => reject(new Error('Upload cancelled'));
+
+    const formData = new FormData();
+    formData.append('fileId', fileId);
+    formData.append('chunk', chunkBlob, 'chunk.bin');
+    xhr.send(formData);
+  });
+}
+
+/**
+ * Memory-safe 8 MB chunked E2EE upload supporting up to 2 GB with live % + MB/s speed.
+ */
+export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgress, abortRef }) {
+  const token = localStorage.getItem('token');
+  const initRes = await fetch(`${API_BASE}/chat/attachments/init`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ ticketId, fileSize: file.size }),
+  });
+
+  const initData = await initRes.json().catch(() => ({}));
+  if (!initRes.ok || !initData.success) {
+    throw new Error(initData.message || 'Failed to initialize upload');
+  }
+
+  const { fileId, chunkSize = 8 * 1024 * 1024, expiresAt } = initData;
+  const totalBytes = file.size || 1;
+  let uploadedRawBytes = 0;
+  const startedAt = performance.now();
+
+  for (let offset = 0; offset < totalBytes; offset += chunkSize) {
+    const end = Math.min(totalBytes, offset + chunkSize);
+    const slice = file.slice(offset, end);
+    const rawBuf = new Uint8Array(await slice.arrayBuffer());
+    const framedBlob = await encryptFramedChunk(rawBuf, ticketId, e2eeSalt);
+
+    const chunkRawSize = end - offset;
+    await postChunkWithProgress(
+      fileId,
+      framedBlob,
+      token,
+      (loadedInChunk) => {
+        if (typeof onProgress === 'function') {
+          const approxDone = Math.min(totalBytes, uploadedRawBytes + Math.min(chunkRawSize, loadedInChunk));
+          const pct = Math.min(99, Math.round((approxDone / totalBytes) * 100));
+          const elapsedSec = Math.max(0.15, (performance.now() - startedAt) / 1000);
+          const mbps = Number((approxDone / (1024 * 1024) / elapsedSec).toFixed(1));
+          onProgress({ pct, mbps });
+        }
+      },
+      abortRef
+    );
+
+    uploadedRawBytes = end;
+    if (typeof onProgress === 'function') {
+      const pct = Math.min(100, Math.round((uploadedRawBytes / totalBytes) * 100));
+      const elapsedSec = Math.max(0.15, (performance.now() - startedAt) / 1000);
+      const mbps = Number((uploadedRawBytes / (1024 * 1024) / elapsedSec).toFixed(1));
+      onProgress({ pct, mbps });
+    }
+  }
+
+  return { fileId, fileIv: 'FRAMED_V1', expiresAt };
+}
+
+/**
+ * High-speed streaming download + live per-chunk decryption + MB/s speed tracking.
+ */
+export async function downloadAndDecryptAttachment({
+  fileId,
+  fileIv,
+  fileName,
+  fileExt,
+  mimeType,
+  fileSize,
+  ticketId,
+  e2eeSalt,
+  isMine,
+  onProgress,
+  abortCtrlRef,
+}) {
+  const token = localStorage.getItem('token');
+  const controller = new AbortController();
+  if (abortCtrlRef) abortCtrlRef.current = () => controller.abort();
+
+  const response = await fetch(`${API_BASE}/chat/attachments/${encodeURIComponent(fileId)}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    signal: controller.signal,
+  });
+
+  if (!response.ok) {
+    let msg = `Download failed (${response.status})`;
+    try {
+      const parsed = await response.json();
+      if (parsed?.message) msg = parsed.message;
+    } catch (_) {}
+    throw new Error(msg);
+  }
+
+  const totalHeader = Number(response.headers.get('content-length')) || fileSize || 1;
+  const startedAt = performance.now();
+  let receivedBytes = 0;
+
+  const emitProg = (forcePct = null) => {
+    if (typeof onProgress !== 'function') return;
+    const elapsedSec = Math.max(0.15, (performance.now() - startedAt) / 1000);
+    const mbps = Number((receivedBytes / (1024 * 1024) / elapsedSec).toFixed(1));
+    const pct = forcePct !== null ? forcePct : Math.min(97, Math.round((receivedBytes / totalHeader) * 100));
+    onProgress({ pct, mbps });
+  };
+
+  let finalBlob = null;
+
+  if (fileIv === 'FRAMED_V1' && response.body?.getReader) {
+    const reader = response.body.getReader();
+    const decryptedParts = [];
+    let pending = new Uint8Array(0);
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (value && value.byteLength > 0) {
+        receivedBytes += value.byteLength;
+        const merged = new Uint8Array(pending.byteLength + value.byteLength);
+        merged.set(pending, 0);
+        merged.set(value, pending.byteLength);
+        pending = merged;
+
+        // Parse & decrypt complete frames immediately to keep RAM low
+        while (pending.byteLength >= 8) {
+          const isMagic =
+            pending[0] === 0x48 &&
+            pending[1] === 0x43 &&
+            pending[2] === 0x31 &&
+            pending[3] === 0x21;
+          if (!isMagic) {
+            throw new Error('Corrupted attachment stream header.');
+          }
+          const payloadLen = new DataView(pending.buffer, pending.byteOffset, 8).getUint32(4, true);
+          if (pending.byteLength < 8 + payloadLen) break;
+
+          const payload = pending.slice(8, 8 + payloadLen);
+          pending = pending.slice(8 + payloadLen);
+
+          const plainBuf = await decryptFramedPayload(payload, ticketId, e2eeSalt);
+          decryptedParts.push(new Blob([plainBuf]));
+        }
+        emitProg();
+      }
+      if (done) break;
+    }
+
+    if (pending.byteLength > 0) {
+      throw new Error('Incomplete attachment stream.');
+    }
+
+    finalBlob = new Blob(decryptedParts, { type: mimeType || 'application/octet-stream' });
+  } else {
+    // Legacy single-IV or non-streaming fallback
+    const buf = await response.arrayBuffer();
+    receivedBytes = buf.byteLength;
+    emitProg();
+    const plainBuf = fileIv
+      ? await decryptBinaryBuffer(buf, fileIv, ticketId, e2eeSalt)
+      : buf;
+    finalBlob = new Blob([plainBuf], { type: mimeType || 'application/octet-stream' });
+  }
+
+  const savedInIdb = await saveAttachmentLocal({
+    fileId,
+    blob: finalBlob,
+    fileName,
+    fileExt,
+    mimeType: finalBlob.type,
+    fileSize: fileSize || finalBlob.size,
+  });
+
+  emitProg(100);
+
+  // For >250 MB files that exceed WebView IndexedDB cap, immediately save to device Downloads
+  if (!savedInIdb) {
+    openOrSaveAttachment({ blob: finalBlob, fileName });
+  }
+
+  if (!isMine) {
+    fetch(`${API_BASE}/chat/attachments/${encodeURIComponent(fileId)}/ack`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    }).catch(() => {});
+  }
+
+  return {
+    fileId,
+    blob: finalBlob,
+    fileName,
+    fileExt,
+    mimeType: finalBlob.type,
+    fileSize: fileSize || finalBlob.size,
+    savedInIdb,
+  };
+}
+
+export function openOrSaveAttachment(record) {
+  if (!record?.blob) return;
+  const url = URL.createObjectURL(record.blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = record.fileName || 'hostelcare-attachment';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
+
+export function getExtensionBadgeMeta(ext = '') {
+  const clean = String(ext || '').replace(/^\./, '').toUpperCase().slice(0, 5) || 'FILE';
+  const map = {
+    PKT: { bg: '#7C3AED', label: 'PKT' },
+    APK: { bg: '#059669', label: 'APK' },
+    MP4: { bg: '#E11D48', label: 'MP4' },
+    WEBM: { bg: '#E11D48', label: 'WEBM' },
+    MOV: { bg: '#E11D48', label: 'MOV' },
+    MKV: { bg: '#E11D48', label: 'MKV' },
+    MP3: { bg: '#D97706', label: 'MP3' },
+    WAV: { bg: '#D97706', label: 'WAV' },
+    OGG: { bg: '#D97706', label: 'OGG' },
+    PDF: { bg: '#DC2626', label: 'PDF' },
+    DOC: { bg: '#2563EB', label: 'DOC' },
+    DOCX: { bg: '#2563EB', label: 'DOCX' },
+    XLS: { bg: '#16A34A', label: 'XLS' },
+    XLSX: { bg: '#16A34A', label: 'XLSX' },
+    PPTX: { bg: '#EA580C', label: 'PPTX' },
+    ZIP: { bg: '#B45309', label: 'ZIP' },
+    RAR: { bg: '#B45309', label: 'RAR' },
+    TXT: { bg: '#475569', label: 'TXT' },
+    PY: { bg: '#0284C7', label: 'PY' },
+    JS: { bg: '#CA8A04', label: 'JS' },
+  };
+  return map[clean] || { bg: '#475569', label: clean };
+}
