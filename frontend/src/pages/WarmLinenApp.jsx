@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.134': [
+    'Test OTA v1.2.2.134 for Celestial Perimeter Comet pill verification',
+    'Smooth twinkling starfield & perimeter comet progress ring',
+  ],
   '1.2.2.133': [
     'Test OTA v1.2.2.133 to preview Celestial Perimeter Comet pill live',
     'Smooth twinkling starfield & perimeter comet progress ring',
