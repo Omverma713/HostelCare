@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/ThemeContext';
@@ -17,6 +17,199 @@ import {
   ExternalLink,
   Zap,
 } from 'lucide-react';
+
+const CELESTIAL_PILL_STARS = Array.from({ length: 24 }, (_, i) => ({
+  x: ((i * 73) % 100) / 100,
+  y: ((i * 41) % 100) / 100,
+  phase: i * 0.9,
+  r: i % 3 === 0 ? 1.4 : 0.9,
+}));
+
+function drawPillPath(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.arcTo(x + w, y, x + w, y + rad, rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+  ctx.lineTo(x + rad, y + h);
+  ctx.arcTo(x, y + h, x, y + h - rad, rad);
+  ctx.lineTo(x, y + rad);
+  ctx.arcTo(x, y, x + rad, y, rad);
+  ctx.closePath();
+}
+
+function CelestialPerimeterPill({ version, percent, speedMbps, fontBody, onExpand }) {
+  const canvasRef = useRef(null);
+  const targetPctRef = useRef(Math.max(0.04, Math.min(1, (Number(percent) || 0) / 100)));
+
+  useEffect(() => {
+    targetPctRef.current = Math.max(0.04, Math.min(1, (Number(percent) || 0) / 100));
+  }, [percent]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let rafId = 0;
+    let t = 0;
+    let smoothProgress = targetPctRef.current;
+
+    const render = () => {
+      t += 0.024;
+      smoothProgress += (targetPctRef.current - smoothProgress) * 0.14;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Twinkling micro-stars
+      for (let i = 0; i < CELESTIAL_PILL_STARS.length; i++) {
+        const s = CELESTIAL_PILL_STARS[i];
+        const alpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + s.phase));
+        ctx.fillStyle = `rgba(255, 240, 210, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft aurora progress glow
+      const glowW = w * smoothProgress;
+      const ag = ctx.createLinearGradient(0, 0, Math.max(1, glowW), 0);
+      ag.addColorStop(0, 'rgba(216, 139, 116, 0.22)');
+      ag.addColorStop(1, 'rgba(251, 191, 36, 0.14)');
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, 0, glowW, h);
+
+      // Perimeter rounded-pill progress comet stroke
+      const pad = 2 * dpr;
+      const rw = Math.max(2, w - pad * 2);
+      const rh = Math.max(2, h - pad * 2);
+      const rad = rh / 2;
+
+      ctx.save();
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.beginPath();
+      drawPillPath(ctx, pad, pad, rw, rh, rad);
+      ctx.stroke();
+
+      const perim = 2 * (rw - rh) + Math.PI * rh;
+      ctx.setLineDash([perim * smoothProgress, perim]);
+      ctx.lineCap = 'round';
+      const sg = ctx.createLinearGradient(0, 0, w, 0);
+      sg.addColorStop(0, '#D88B74');
+      sg.addColorStop(1, '#FBBF24');
+      ctx.strokeStyle = sg;
+      ctx.shadowColor = '#FBBF24';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.beginPath();
+      drawPillPath(ctx, pad, pad, rw, rh, rad);
+      ctx.stroke();
+      ctx.restore();
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <button
+      type="button"
+      onClick={onExpand}
+      style={{
+        position: 'fixed',
+        bottom: '18px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 999999,
+        overflow: 'hidden',
+        borderRadius: '9999px',
+        border: 'none',
+        background: '#0E1122',
+        color: '#F4EFEA',
+        boxShadow: '0 10px 30px rgba(0, 0, 0, 0.45)',
+        padding: '10px 18px',
+        minHeight: '42px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '10px',
+        fontFamily: fontBody,
+        fontSize: '0.82rem',
+        fontWeight: 600,
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+        }}
+      />
+      <span
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '8px',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            width: '8px',
+            height: '8px',
+            borderRadius: '9999px',
+            background: '#FBBF24',
+            boxShadow: '0 0 8px #FBBF24',
+            flexShrink: 0,
+          }}
+        />
+        <span>
+          v{version} • {percent}%{speedMbps ? ` (${speedMbps} MB/s)` : ''}
+        </span>
+      </span>
+      <span
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          fontSize: '0.74rem',
+          color: '#FCD34D',
+          fontWeight: 700,
+        }}
+      >
+        Expand ↑
+      </span>
+    </button>
+  );
+}
 
 /**
  * Renders release notes text with responsive, mobile-first embedded screenshots, GIFs, and videos
@@ -625,53 +818,14 @@ export default function AppUpdateModal() {
   };
 
   if (isMinimized && isDownloading) {
-    const minPct = Math.max(4, Math.min(100, percent));
-    const miniRingOffset = 44 - (44 * minPct) / 100;
     return (
-      <button
-        type="button"
-        onClick={() => setIsMinimized(false)}
-        style={{
-          position: 'fixed',
-          bottom: '18px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 999999,
-          overflow: 'hidden',
-          borderRadius: '9999px',
-          border: '1px solid rgba(216, 139, 116, 0.45)',
-          background: isDark ? '#1E1915' : '#FAF8F4',
-          color: modalStyle.color,
-          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.32)',
-          padding: '9px 16px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '9px',
-          fontFamily: modalStyle.fontBody,
-          fontSize: '0.82rem',
-          fontWeight: 700,
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        <svg viewBox="0 0 18 18" style={{ width: '18px', height: '18px', transform: 'rotate(-90deg)', flexShrink: 0 }} aria-hidden="true">
-          <circle cx="9" cy="9" r="7" fill="none" stroke={isDark ? '#3B3028' : '#E3DAC8'} strokeWidth="2.4" />
-          <circle
-            cx="9"
-            cy="9"
-            r="7"
-            fill="none"
-            stroke="#D88B74"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeDasharray="44"
-            strokeDashoffset={miniRingOffset}
-            style={{ transition: 'stroke-dashoffset 0.25s ease' }}
-          />
-        </svg>
-        <span>v{state.latestVersion} • {percent}%{speedMbps ? ` (${speedMbps} MB/s)` : ''}</span>
-        <span style={{ fontSize: '0.7rem', color: '#D88B74', fontWeight: 800 }}>Expand ↑</span>
-      </button>
+      <CelestialPerimeterPill
+        version={state.latestVersion}
+        percent={percent}
+        speedMbps={speedMbps}
+        fontBody={modalStyle.fontBody}
+        onExpand={() => setIsMinimized(false)}
+      />
     );
   }
 

@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.131': [
+    'Celestial Perimeter Comet floating update pill with twinkling starfield',
+    'Smooth canvas perimeter progress glow & scoped zero-conflict styling',
+  ],
   '1.2.2.130': [
     'Low-latency WebRTC video calls (540p @ 24fps, 850kbps adaptive bitrate)',
     'Hardware H.264/VP8 codec priority & faster ICE STUN setup',
