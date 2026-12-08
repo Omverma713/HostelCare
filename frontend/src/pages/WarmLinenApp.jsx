@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.138': [
+    'Auto-repair cached video Blob MIME types & Android native share/player open',
+    'Smooth video playback with full sound via native player fallback',
+  ],
   '1.2.2.137': [
     'Fixed video audio playback MIME inference & explicit unmute on receiver',
     'Added quick Save/External Player button on received video bubbles',

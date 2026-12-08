@@ -4,6 +4,7 @@ import {
   downloadAndDecryptAttachment,
   openOrSaveAttachment,
   getExtensionBadgeMeta,
+  inferMimeType,
 } from '../utils/chatAttachmentStore';
 
 function formatFileSize(bytes) {
@@ -64,11 +65,16 @@ export default function WhatsAppAttachmentCard({
     if (!fileId) return undefined;
     getAttachmentLocal(fileId).then((rec) => {
       if (!active || !rec?.blob) return;
-      setLocalRecord(rec);
+      const resolvedMime = inferMimeType(fileExt, mimeType || rec.blob.type);
+      const fixedBlob =
+        rec.blob.type && rec.blob.type !== 'application/octet-stream'
+          ? rec.blob
+          : new Blob([rec.blob], { type: resolvedMime });
+      setLocalRecord({ ...rec, blob: fixedBlob, mimeType: resolvedMime });
       if (isVideo || isAudio) {
         setObjectUrl((prev) => {
           if (prev) URL.revokeObjectURL(prev);
-          return URL.createObjectURL(rec.blob);
+          return URL.createObjectURL(fixedBlob);
         });
       }
     });

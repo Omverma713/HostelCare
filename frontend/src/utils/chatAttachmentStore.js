@@ -166,7 +166,7 @@ export async function uploadFileChunkedE2EE({ file, ticketId, e2eeSalt, onProgre
 /**
  * High-speed streaming download + live per-chunk decryption + MB/s speed tracking.
  */
-function inferMimeType(fileExt = '', fallbackMime = '') {
+export function inferMimeType(fileExt = '', fallbackMime = '') {
   if (fallbackMime && fallbackMime !== 'application/octet-stream') return fallbackMime;
   const ext = String(fileExt || '').replace(/^\./, '').toLowerCase();
   const map = {
@@ -323,9 +323,28 @@ export async function downloadAndDecryptAttachment({
   };
 }
 
-export function openOrSaveAttachment(record) {
+export async function openOrSaveAttachment(record) {
   if (!record?.blob) return;
-  const url = URL.createObjectURL(record.blob);
+  const resolvedType = inferMimeType(record.fileExt, record.mimeType || record.blob.type);
+  const typedBlob =
+    record.blob.type === resolvedType
+      ? record.blob
+      : new Blob([record.blob], { type: resolvedType });
+
+  // On Android WebView / mobile, Web Share API opens native chooser (VLC, MX Player, Files, etc.)
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
+      const fileObj = new File([typedBlob], record.fileName || 'hostelcare-attachment', { type: resolvedType });
+      if (!navigator.canShare || navigator.canShare({ files: [fileObj] })) {
+        await navigator.share({ files: [fileObj], title: record.fileName || 'HostelCare Media' });
+        return;
+      }
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+  }
+
+  const url = URL.createObjectURL(typedBlob);
   const a = document.createElement('a');
   a.href = url;
   a.download = record.fileName || 'hostelcare-attachment';
