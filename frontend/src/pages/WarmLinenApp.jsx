@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.144': [
+    'Native FileBridgePlugin APK release: direct save to Downloads/HostelCare & native Open With chooser (zero Chrome redirect)',
+    'Fullscreen portal PDF & code viewer with smooth pinch/zoom',
+  ],
   '1.2.2.143': [
     'Fixed fullscreen PDF/Code modal rendering above all chat headers & bubbles',
     'Direct Android Downloads export for all formats (.pdf, .pkt, .apk, .docx) via OTA',
