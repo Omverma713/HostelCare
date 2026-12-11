@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   getAttachmentLocal,
   downloadAndDecryptAttachment,
@@ -7,6 +7,8 @@ import {
   inferMimeType,
   captureVideoThumbnail,
 } from '../utils/chatAttachmentStore';
+
+const PdfCanvasViewer = lazy(() => import('./PdfCanvasViewer'));
 
 function formatFileSize(bytes) {
   if (!bytes || bytes <= 0) return '0 B';
@@ -111,14 +113,13 @@ export default function WhatsAppAttachmentCard({
       return;
     }
 
-    // On Desktop/Web (not native Android), show inline PDF modal
-    const isCapacitorNative = Boolean(window?.Capacitor?.isNativePlatform?.());
-    if (isPdf && !isCapacitorNative) {
-      const url = URL.createObjectURL(new Blob([rec.blob], { type: 'application/pdf' }));
-      setPreviewModal({ kind: 'pdf', url });
+    // Open PDFs directly inside app via PdfCanvasViewer on BOTH mobile & web
+    if (isPdf) {
+      setPreviewModal({ kind: 'pdf', blob: rec.blob });
       return;
     }
 
+    const isCapacitorNative = Boolean(window?.Capacitor?.isNativePlatform?.());
     const res = await openOrSaveAttachment(rec);
     if (isCapacitorNative && !hasNativeBridge && res?.method === 'browser') {
       setErrorMsg('Saved in app cache. Install latest APK to save/open in phone apps.');
@@ -455,7 +456,9 @@ export default function WhatsAppAttachmentCard({
             {previewModal.kind === 'text' ? (
               <pre className="wa-preview-code">{previewModal.content}</pre>
             ) : (
-              <iframe title={fileName} src={previewModal.url} className="wa-preview-pdf" />
+              <Suspense fallback={<div className="wa-pdf-status">Loading PDF reader...</div>}>
+                <PdfCanvasViewer blob={previewModal.blob} />
+              </Suspense>
             )}
           </div>
         </div>

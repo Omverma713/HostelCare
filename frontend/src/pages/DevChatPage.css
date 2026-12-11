@@ -3075,3 +3075,68 @@ body.login-dark-theme .chat-image-preview-bar,
   border: none;
   background: #ffffff;
 }
+
+/* ─── In-App PDF Canvas Viewer (Works on Mobile WebView & Desktop) ─── */
+.wa-pdf-viewer-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #1d1b19;
+}
+
+.wa-pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141210;
+}
+
+.wa-pdf-pages {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.wa-pdf-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wa-pdf-zoom-lbl {
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-width: 42px;
+  text-align: center;
+}
+
+.wa-pdf-status {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.wa-pdf-status.error {
+  color: #f87171;
+}
+
+.wa-pdf-pages-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.wa-pdf-page-canvas {
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  background: #ffffff;
+  max-width: 100%;
+}

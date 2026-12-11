@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.142': [
+    'In-App PDF Canvas Reader (pdfjs) for direct mobile & web PDF viewing with zoom',
+    'Instant offline PDF opening from chat without needing external viewer or new APK',
+  ],
   '1.2.2.141': [
     'In-App Code/Text/PDF viewer modal & Android FileBridge native save/open support',
     'Direct save to Downloads/HostelCare & FileProvider open for .pdf, .pkt, .apk, .docx',
