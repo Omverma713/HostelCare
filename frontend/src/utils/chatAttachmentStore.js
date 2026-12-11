@@ -482,7 +482,33 @@ export async function openOrSaveAttachment(record) {
     console.warn('[AttachmentStore] FileBridgePlugin notice:', err?.message);
   }
 
-  // 2. Mobile Web Share fallback
+  // 2. Capacitor Mobile without FileBridgePlugin yet -> 1-time HTTPS export URL for Android OS DownloadManager
+  try {
+    const isNative = Boolean(window?.Capacitor?.isNativePlatform?.());
+    if (isNative && typedBlob.size <= 245 * 1024 * 1024) {
+      const jwt = localStorage.getItem('token');
+      const formData = new FormData();
+      formData.append('fileName', record.fileName || 'hostelcare-file');
+      formData.append('mimeType', resolvedType);
+      formData.append('file', typedBlob, record.fileName || 'hostelcare-file');
+
+      const expRes = await fetch(`${API_BASE}/chat/attachments/export-temp`, {
+        method: 'POST',
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
+        body: formData,
+      });
+      const expData = await expRes.json().catch(() => ({}));
+      if (expRes.ok && expData.success && expData.token) {
+        const dlUrl = `${API_BASE}/chat/attachments/export-dl/${encodeURIComponent(expData.token)}/${encodeURIComponent(expData.fileName || record.fileName || 'file')}`;
+        window.open(dlUrl, '_system');
+        return { method: 'system_download', url: dlUrl };
+      }
+    }
+  } catch (err) {
+    console.warn('[AttachmentStore] export-temp fallback error:', err?.message);
+  }
+
+  // 3. Mobile Web Share fallback (non-Capacitor mobile browsers)
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
       const fileObj = new File([typedBlob], record.fileName || 'hostelcare-attachment', { type: resolvedType });

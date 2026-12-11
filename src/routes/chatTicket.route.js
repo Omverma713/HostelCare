@@ -24,9 +24,14 @@ const {
   uploadChatAttachment,
   downloadChatAttachment,
   ackChatAttachmentDelivery,
+  createOneTimeExportUrl,
+  streamOneTimeExport,
 } = require("../controllers/chatAttachment.controller");
 
-// All chat ticket operations require authenticated user sessions
+// Single-use 2-min capability-token download for Android OS DownloadManager (cannot send Bearer header)
+router.get("/attachments/export-dl/:token/:fileName", streamOneTimeExport);
+
+// All other chat ticket operations require authenticated user sessions
 router.use(authMiddleware);
 
 router.post("/test-push", testChatPush);
@@ -46,6 +51,7 @@ router.post("/attachments/init", initChunkedAttachment);
 router.post("/attachments/chunk", uploadAttachmentChunk);
 router.post("/attachments/finalize-video", finalizeVideoAttachment);
 router.post("/attachments/upload", uploadChatAttachment);
+router.post("/attachments/export-temp", createOneTimeExportUrl);
 router.get("/attachments/:fileId", downloadChatAttachment);
 router.post("/attachments/:fileId/ack", ackChatAttachmentDelivery);
 

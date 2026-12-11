@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.143': [
+    'Fixed fullscreen PDF/Code modal rendering above all chat headers & bubbles',
+    'Direct Android Downloads export for all formats (.pdf, .pkt, .apk, .docx) via OTA',
+  ],
   '1.2.2.142': [
     'In-App PDF Canvas Reader (pdfjs) for direct mobile & web PDF viewing with zoom',
     'Instant offline PDF opening from chat without needing external viewer or new APK',

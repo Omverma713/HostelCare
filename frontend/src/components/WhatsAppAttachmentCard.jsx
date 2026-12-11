@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { createPortal } from 'react-dom';
 import {
   getAttachmentLocal,
   downloadAndDecryptAttachment,
@@ -390,10 +391,10 @@ export default function WhatsAppAttachmentCard({
               className="wa-ring-btn saved"
               onClick={(e) => {
                 e.stopPropagation();
-                openLocalRecord(localRecord);
+                openOrSaveAttachment(localRecord);
               }}
-              title="Save / Open file"
-              aria-label="Save or open file"
+              title="Download to phone"
+              aria-label="Download to phone"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 3v12" />
@@ -421,8 +422,8 @@ export default function WhatsAppAttachmentCard({
         </div>
       </div>
 
-      {/* In-App Text / Code / Desktop PDF Preview Modal */}
-      {previewModal && (
+      {/* In-App Text / Code / PDF Preview Modal rendered via Portal above all headers */}
+      {previewModal && typeof document !== 'undefined' && createPortal(
         <div
           className="wa-preview-backdrop"
           onClick={() => {
@@ -433,7 +434,7 @@ export default function WhatsAppAttachmentCard({
           <div className="wa-preview-modal" onClick={(e) => e.stopPropagation()}>
             <div className="wa-preview-header">
               <span className="wa-preview-title">{fileName}</span>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
                 <button
                   type="button"
                   className="wa-preview-btn"
@@ -461,7 +462,8 @@ export default function WhatsAppAttachmentCard({
               </Suspense>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

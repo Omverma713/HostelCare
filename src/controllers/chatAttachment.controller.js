@@ -19,6 +19,8 @@ const RELAY_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours max temporary retention
 
 // In-memory registry of active chunked upload sessions (fileId -> { ticketId, userId, createdAt })
 const pendingChunkSessions = new Map();
+// Short-lived 1-time export tokens (token -> { filePath, fileName, mimeType, expiresAt })
+const oneTimeExportTokens = new Map();
 
 if (!fs.existsSync(TEMP_RELAY_DIR)) {
   fs.mkdirSync(TEMP_RELAY_DIR, { recursive: true });
@@ -469,6 +471,99 @@ async function finalizeVideoAttachment(req, res) {
   }
 }
 
+const uploadExportTempMiddleware = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      if (!fs.existsSync(TEMP_RELAY_DIR)) fs.mkdirSync(TEMP_RELAY_DIR, { recursive: true });
+      cb(null, TEMP_RELAY_DIR);
+    },
+    filename: (_req, _file, cb) => {
+      cb(null, `exp_${Date.now()}_${randomUUID().replace(/-/g, "").slice(0, 14)}.tmp`);
+    },
+  }),
+  limits: { fileSize: 250 * 1024 * 1024 },
+}).single("file");
+
+/**
+ * POST /api/v1/chat/attachments/export-temp (authenticated)
+ * Creates a 2-minute single-use HTTPS download URL so Android WebView can hand off
+ * decrypted files directly to the Android OS DownloadManager / Chrome Downloads.
+ */
+function createOneTimeExportUrl(req, res) {
+  uploadExportTempMiddleware(req, res, (err) => {
+    if (err || !req.file?.path) {
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        try { fs.unlinkSync(req.file.path); } catch (_) {}
+      }
+      return res.status(400).json({ success: false, message: "Failed to prepare mobile download." });
+    }
+
+    const rawName = typeof req.body?.fileName === "string" ? req.body.fileName.trim() : "hostelcare-file";
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 140) || "hostelcare-file";
+    const mimeType = typeof req.body?.mimeType === "string" && req.body.mimeType.trim()
+      ? req.body.mimeType.trim().slice(0, 120)
+      : "application/octet-stream";
+
+    const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 16);
+    const filePath = req.file.path;
+
+    oneTimeExportTokens.set(token, {
+      filePath,
+      fileName: safeName,
+      mimeType,
+      expiresAt: Date.now() + 2 * 60 * 1000,
+    });
+
+    // Auto-expire after 2 minutes if never fetched
+    const timer = setTimeout(() => {
+      const entry = oneTimeExportTokens.get(token);
+      if (entry) {
+        oneTimeExportTokens.delete(token);
+        try { if (fs.existsSync(entry.filePath)) fs.unlinkSync(entry.filePath); } catch (_) {}
+      }
+    }, 2 * 60 * 1000);
+    if (timer.unref) timer.unref();
+
+    return res.status(200).json({
+      success: true,
+      token,
+      fileName: safeName,
+    });
+  });
+}
+
+/**
+ * GET /api/v1/chat/attachments/export-dl/:token/:fileName
+ * Single-use capability-token download for Android system DownloadManager, auto-deletes after stream.
+ */
+function streamOneTimeExport(req, res) {
+  const { token } = req.params;
+  const entry = typeof token === "string" ? oneTimeExportTokens.get(token) : null;
+  if (!entry || Date.now() > entry.expiresAt || !fs.existsSync(entry.filePath)) {
+    if (entry) {
+      oneTimeExportTokens.delete(token);
+      try { if (fs.existsSync(entry.filePath)) fs.unlinkSync(entry.filePath); } catch (_) {}
+    }
+    return res.status(410).send("Download link expired. Please tap Save again.");
+  }
+
+  oneTimeExportTokens.delete(token);
+  const stat = fs.statSync(entry.filePath);
+  res.setHeader("Content-Type", entry.mimeType);
+  res.setHeader("Content-Disposition", `attachment; filename="${entry.fileName}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Length", stat.size);
+  res.setHeader("Cache-Control", "no-store");
+
+  const stream = fs.createReadStream(entry.filePath, { highWaterMark: 256 * 1024 });
+  const cleanup = () => {
+    try { if (fs.existsSync(entry.filePath)) fs.unlinkSync(entry.filePath); } catch (_) {}
+  };
+  stream.on("close", cleanup);
+  stream.on("error", cleanup);
+  stream.pipe(res);
+}
+
 module.exports = {
   initChunkedAttachment,
   uploadAttachmentChunk,
@@ -476,5 +571,7 @@ module.exports = {
   uploadChatAttachment,
   downloadChatAttachment,
   ackChatAttachmentDelivery,
+  createOneTimeExportUrl,
+  streamOneTimeExport,
   deleteRelayFile,
 };
