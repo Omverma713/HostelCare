@@ -90,7 +90,7 @@ jobs:
             TARGET_HOST="api.hostelcare.live"
           fi
           echo ">>> Connecting to: $TARGET_HOST as $EC2_USER..."
-          scp -i ~/.ssh/deploy_key -o ConnectTimeout=60 /tmp/hostelcare-web-dist.tar.gz "$EC2_USER@$TARGET_HOST:/tmp/hostelcare-web-dist.tar.gz"
+          scp -i ~/.ssh/deploy_key -o ConnectTimeout=60 /tmp/hostelcare-web-dist.tar.gz "$EC2_USER@$TARGET_HOST:~/hostelcare-web-dist.tar.gz"
 
           # Deploy via SSH with connection timeout protection
           ssh -i ~/.ssh/deploy_key -o ConnectTimeout=60 -o ServerAliveInterval=15 "$EC2_USER@$TARGET_HOST" << 'SSHEOF'
@@ -111,8 +111,9 @@ jobs:
           git reset --hard origin/main
           sudo mkdir -p /var/www/hostelcare-web/ota-bundles
           sudo rm -rf /var/www/hostelcare-web/assets
-          sudo tar -xzf /tmp/hostelcare-web-dist.tar.gz -C /var/www/hostelcare-web
-          rm -f /tmp/hostelcare-web-dist.tar.gz
+          sudo tar -xzf ~/hostelcare-web-dist.tar.gz -C /var/www/hostelcare-web
+          sudo chmod -R a+rX /var/www/hostelcare-web
+          rm -f ~/hostelcare-web-dist.tar.gz
           sudo cp -u /home/ubuntu/hostelcare/public/ota-bundles/*.zip /var/www/hostelcare-web/ota-bundles/ 2>/dev/null || true
           sudo rm -f /home/ubuntu/hostelcare/public/ota-bundles/*.zip || true
           ls -t /var/www/hostelcare-web/ota-bundles/*.zip 2>/dev/null | tail -n +3 | xargs -r sudo rm -f || true
