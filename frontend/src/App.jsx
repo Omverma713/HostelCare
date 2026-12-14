@@ -22,6 +22,7 @@ import { initMessAutoNotifications } from './services/messNotificationService';
 
 import Login from './pages/Login';
 import GlobalNoticePopup from './components/GlobalNoticePopup';
+import WebDisclaimerModal from './components/WebDisclaimerModal';
 import BootSplashScreen from './components/BootSplashScreen';
 import WhatsAppBackButton from './components/WhatsAppBackButton';
 import CallingOverlay from './calling/CallingOverlay';
@@ -781,6 +782,7 @@ export default function App() {
 
           {/* Emergency / Global Pop-up Notice with corner cross */}
           <GlobalNoticePopup />
+          <WebDisclaimerModal />
           </MaintenanceManager>
         </BrowserRouter>
       </AuthProvider>
