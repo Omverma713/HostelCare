@@ -23,7 +23,7 @@ export function AntigravityGlyph({ size = 14 }) {
 
 /**
  * Design 3: Floating Glass Credit Mini-Card (bottom-right corner on web).
- * Collapsible into a compact pill so it never blocks mobile or dashboard controls.
+ * Polished dark glassmorphism with warm amber/terracotta ambient glow.
  */
 export function FloatingCreditCard() {
   const location = useLocation();
@@ -37,29 +37,29 @@ export function FloatingCreditCard() {
       <button
         type="button"
         onClick={() => setCollapsed(false)}
-        title="Show Creator & AI Credits"
+        title="Show Developer & AI Credits"
         style={{
           position: 'fixed',
-          right: '16px',
-          bottom: '16px',
+          right: '18px',
+          bottom: '18px',
           zIndex: 900,
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '6px',
-          padding: '7px 12px',
+          gap: '7px',
+          padding: '8px 14px',
           borderRadius: '999px',
-          border: '1px solid rgba(189, 119, 98, 0.38)',
-          background: 'rgba(20, 22, 28, 0.86)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          color: '#f5f5f7',
-          fontSize: '0.75rem',
+          border: '1px solid rgba(245, 158, 11, 0.35)',
+          background: 'linear-gradient(135deg, rgba(24, 24, 30, 0.92), rgba(34, 26, 24, 0.92))',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          color: '#faf7f2',
+          fontSize: '0.74rem',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.42), 0 0 18px rgba(189, 119, 98, 0.16)',
         }}
       >
-        <span style={{ color: '#BD7762' }}>✦</span>
+        <span style={{ color: '#f59e0b', display: 'inline-flex' }}><AntigravityGlyph size={12} /></span>
         <span>Om Verma × Antigravity</span>
       </button>
     );
@@ -70,23 +70,23 @@ export function FloatingCreditCard() {
       aria-label="Developer and AI Engineering Credits"
       style={{
         position: 'fixed',
-        right: '16px',
-        bottom: '16px',
+        right: '18px',
+        bottom: '18px',
         zIndex: 900,
-        width: '250px',
-        borderRadius: '16px',
-        padding: '12px 13px',
-        background: 'rgba(20, 22, 28, 0.88)',
-        backdropFilter: 'blur(14px)',
-        WebkitBackdropFilter: 'blur(14px)',
-        border: '1px solid rgba(189, 119, 98, 0.32)',
-        boxShadow: '0 16px 40px rgba(0, 0, 0, 0.42)',
+        width: '264px',
+        borderRadius: '18px',
+        padding: '13px 14px',
+        background: 'radial-gradient(circle at 85% 90%, rgba(189, 119, 98, 0.18), transparent 60%), linear-gradient(160deg, rgba(24, 26, 33, 0.92), rgba(16, 17, 22, 0.95))',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+        border: '1px solid rgba(245, 158, 11, 0.24)',
+        boxShadow: '0 20px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
         color: '#f5f5f7',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-        <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#BD7762' }}>
-          Developer &amp; AI Credit
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+        <span style={{ fontSize: '0.64rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#e29578' }}>
+          ✦ Developer &amp; AI Credit
         </span>
         <button
           type="button"
@@ -94,13 +94,13 @@ export function FloatingCreditCard() {
           aria-label="Minimize credit card"
           title="Minimize"
           style={{
-            width: '20px',
-            height: '20px',
+            width: '22px',
+            height: '22px',
             borderRadius: '50%',
-            border: 'none',
-            background: 'rgba(255, 255, 255, 0.08)',
-            color: '#c8cdd6',
-            fontSize: '12px',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            background: 'rgba(255, 255, 255, 0.06)',
+            color: '#cbd5e1',
+            fontSize: '11px',
             lineHeight: 1,
             cursor: 'pointer',
             display: 'flex',
@@ -112,7 +112,7 @@ export function FloatingCreditCard() {
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <a
           href={CREATOR_LINKEDIN_URL}
           target="_blank"
@@ -121,25 +121,38 @@ export function FloatingCreditCard() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '8px',
-            padding: '7px 10px',
-            borderRadius: '10px',
-            background: 'rgba(10, 102, 194, 0.16)',
-            border: '1px solid rgba(10, 102, 194, 0.38)',
+            gap: '10px',
+            padding: '8px 11px',
+            borderRadius: '12px',
+            background: 'linear-gradient(135deg, rgba(10, 102, 194, 0.2), rgba(37, 99, 235, 0.1))',
+            border: '1px solid rgba(59, 130, 246, 0.35)',
             color: '#ffffff',
             textDecoration: 'none',
-            fontSize: '0.78rem',
-            fontWeight: 600,
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-            <span style={{ color: '#60a5fa', display: 'inline-flex' }}><LinkedInGlyph size={14} /></span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+            <span
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '8px',
+                background: '#0a66c2',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(10, 102, 194, 0.45)',
+              }}
+            >
+              <LinkedInGlyph size={14} />
+            </span>
             <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: '#94a3b8', fontWeight: 500, lineHeight: 1.1 }}>Creator</span>
-              Om Verma
+              <span style={{ display: 'block', fontSize: '0.62rem', color: '#93c5fd', fontWeight: 600, lineHeight: 1.15 }}>Creator</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
             </span>
           </span>
-          <span style={{ color: '#93c5fd', fontSize: '0.75rem' }}>↗</span>
+          <span style={{ color: '#93c5fd', fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
 
         <a
@@ -150,25 +163,38 @@ export function FloatingCreditCard() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '8px',
-            padding: '7px 10px',
-            borderRadius: '10px',
-            background: 'rgba(189, 119, 98, 0.14)',
-            border: '1px solid rgba(189, 119, 98, 0.34)',
+            gap: '10px',
+            padding: '8px 11px',
+            borderRadius: '12px',
+            background: 'linear-gradient(135deg, rgba(189, 119, 98, 0.2), rgba(245, 158, 11, 0.1))',
+            border: '1px solid rgba(245, 158, 11, 0.32)',
             color: '#ffffff',
             textDecoration: 'none',
-            fontSize: '0.78rem',
-            fontWeight: 600,
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-            <span style={{ color: '#f59e0b', display: 'inline-flex' }}><AntigravityGlyph size={14} /></span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+            <span
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '8px',
+                background: 'linear-gradient(135deg, #BD7762 0%, #f59e0b 100%)',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.38)',
+              }}
+            >
+              <AntigravityGlyph size={14} />
+            </span>
             <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: '#d6b4a9', fontWeight: 500, lineHeight: 1.1 }}>AI Engineering Partner</span>
-              Antigravity
+              <span style={{ display: 'block', fontSize: '0.62rem', color: '#fcd34d', fontWeight: 600, lineHeight: 1.15 }}>AI Engineering Partner</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Antigravity</span>
             </span>
           </span>
-          <span style={{ color: '#fca58a', fontSize: '0.75rem' }}>↗</span>
+          <span style={{ color: '#fdba74', fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
       </div>
     </aside>
@@ -176,47 +202,52 @@ export function FloatingCreditCard() {
 }
 
 /**
- * Design 4: Split Creator & AI Banner (rendered below Login card).
+ * Design 4: Split Creator & AI Banner (always side-by-side 2-column layout below Login card).
  */
 export function SplitCreatorBanner() {
   return (
     <div
       style={{
-        marginTop: '18px',
+        marginTop: '16px',
         borderRadius: '16px',
-        padding: '14px 16px',
-        background: 'rgba(18, 20, 26, 0.92)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.22)',
+        padding: '13px 14px',
+        background: 'radial-gradient(circle at 80% 20%, rgba(189, 119, 98, 0.12), transparent 55%), linear-gradient(160deg, rgba(20, 22, 29, 0.96), rgba(14, 15, 20, 0.98))',
+        border: '1px solid rgba(255, 255, 255, 0.11)',
+        boxShadow: '0 14px 34px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
         color: '#f5f5f7',
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '14px',
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) 1px minmax(0, 1fr)',
+        alignItems: 'stretch',
+        gap: '12px',
       }}
     >
-      <div style={{ flex: '1 1 170px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '9px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <div
             style={{
-              width: '34px',
-              height: '34px',
+              width: '30px',
+              height: '30px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #0a66c2 0%, #2563eb 100%)',
+              background: 'linear-gradient(135deg, #0a66c2 0%, #3b82f6 100%)',
               color: '#fff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.78rem',
+              fontSize: '0.7rem',
               fontWeight: 800,
               flexShrink: 0,
+              boxShadow: '0 3px 10px rgba(37, 99, 235, 0.4)',
             }}
           >
             OV
           </div>
-          <div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 700, lineHeight: 1.2 }}>Om Verma</div>
-            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>ITER Student • Creator</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Om Verma
+            </div>
+            <div style={{ fontSize: '0.64rem', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              ITER Student
+            </div>
           </div>
         </div>
         <a
@@ -227,29 +258,31 @@ export function SplitCreatorBanner() {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '6px',
-            padding: '7px 11px',
+            gap: '5px',
+            padding: '7px 8px',
             borderRadius: '9px',
-            background: '#0a66c2',
+            background: 'linear-gradient(135deg, #0a66c2 0%, #1d4ed8 100%)',
             color: '#ffffff',
             textDecoration: 'none',
-            fontSize: '0.76rem',
+            fontSize: '0.71rem',
             fontWeight: 600,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
           }}
         >
-          <LinkedInGlyph size={13} />
-          <span>Connect on LinkedIn ↗</span>
+          <LinkedInGlyph size={12} />
+          <span>LinkedIn ↗</span>
         </a>
       </div>
 
-      <div style={{ width: '1px', alignSelf: 'stretch', background: 'rgba(255, 255, 255, 0.1)', minHeight: '56px' }} />
+      <div style={{ width: '1px', background: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.16), transparent)' }} />
 
-      <div style={{ flex: '1 1 170px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '9px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <div
             style={{
-              width: '34px',
-              height: '34px',
+              width: '30px',
+              height: '30px',
               borderRadius: '50%',
               background: 'linear-gradient(135deg, #BD7762 0%, #f59e0b 100%)',
               color: '#fff',
@@ -257,13 +290,18 @@ export function SplitCreatorBanner() {
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
+              boxShadow: '0 3px 10px rgba(245, 158, 11, 0.35)',
             }}
           >
-            <AntigravityGlyph size={16} />
+            <AntigravityGlyph size={14} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 700, lineHeight: 1.2 }}>Antigravity AI</div>
-            <div style={{ fontSize: '0.7rem', color: '#d6b4a9' }}>Co-Engineering Partner</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Antigravity
+            </div>
+            <div style={{ fontSize: '0.64rem', color: '#e2b8a8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              AI Partner
+            </div>
           </div>
         </div>
         <a
@@ -274,18 +312,20 @@ export function SplitCreatorBanner() {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '6px',
-            padding: '7px 11px',
+            gap: '5px',
+            padding: '7px 8px',
             borderRadius: '9px',
-            background: '#BD7762',
+            background: 'linear-gradient(135deg, #BD7762 0%, #c26d53 100%)',
             color: '#ffffff',
             textDecoration: 'none',
-            fontSize: '0.76rem',
+            fontSize: '0.71rem',
             fontWeight: 600,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 4px 12px rgba(189, 119, 98, 0.32)',
           }}
         >
-          <AntigravityGlyph size={13} />
-          <span>Explore Antigravity ↗</span>
+          <AntigravityGlyph size={12} />
+          <span>Antigravity ↗</span>
         </a>
       </div>
     </div>
