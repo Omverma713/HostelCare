@@ -22,152 +22,46 @@
   }
 }
 
-@keyframes hcCreditSheen {
-  0% {
-    transform: translateX(-140%) skewX(-20deg);
-  }
-  45%, 100% {
-    transform: translateX(240%) skewX(-20deg);
-  }
-}
-
-@keyframes hcCreditSparkleSpin {
+@keyframes hcChipSparkle {
   0%, 100% {
     transform: rotate(0deg) scale(1);
   }
   50% {
-    transform: rotate(18deg) scale(1.18);
+    transform: rotate(15deg) scale(1.14);
   }
 }
 
-@keyframes hcCreditPopIn {
-  0% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.95);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Shared theme-adaptive orbiting border gradients */
-.hc-credit-pill-shell {
-  --hc-ring-gradient: conic-gradient(
+.hc-champagne-pill {
+  --hc-pill-ring: conic-gradient(
     from var(--hc-google-angle),
-    #4285F4 0deg,
-    #EA4335 90deg,
-    #FBBC05 180deg,
-    #34A853 270deg,
-    #4285F4 360deg
+    rgba(196, 174, 144, 0.78) 0deg,
+    rgba(245, 232, 212, 0.95) 90deg,
+    rgba(180, 152, 118, 0.78) 180deg,
+    rgba(255, 250, 242, 0.95) 270deg,
+    rgba(196, 174, 144, 0.78) 360deg
   );
   position: fixed;
   right: 20px;
   bottom: 28px;
   z-index: 900;
-  border-radius: 999px;
-  animation: hcCreditFloat 3.6s ease-in-out infinite;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hc-credit-pill-shell.is-light {
-  --hc-ring-gradient: conic-gradient(
-    from var(--hc-google-angle),
-    rgba(189, 119, 98, 0.85) 0deg,
-    rgba(224, 169, 109, 0.8) 95deg,
-    rgba(100, 140, 214, 0.72) 190deg,
-    rgba(255, 255, 255, 0.95) 275deg,
-    rgba(189, 119, 98, 0.85) 360deg
-  );
-}
-
-.hc-credit-pill-shell::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 999px;
-  background: var(--hc-ring-gradient);
-  filter: blur(10px);
-  opacity: 0.48;
-  z-index: -1;
-  animation: hcGoogleSpin 4.2s linear infinite;
-  transition: opacity 0.25s ease, filter 0.25s ease;
-}
-
-.hc-credit-pill-shell.is-light::before {
-  opacity: 0.22;
-  filter: blur(8px);
-}
-
-.hc-credit-pill-shell:hover {
-  animation-play-state: paused;
-  transform: translateY(-3px) scale(1.03);
-}
-
-.hc-credit-pill-shell:hover::before {
-  opacity: 0.72;
-  filter: blur(12px);
-}
-
-.hc-credit-pill-shell.is-light:hover::before {
-  opacity: 0.36;
-}
-
-.hc-credit-pill-shell:active {
-  transform: scale(0.97);
-}
-
-.hc-credit-pill {
-  position: relative;
-  overflow: hidden;
-  border: none !important;
-}
-
-.hc-credit-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: 999px;
-  background: var(--hc-ring-gradient);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  animation: hcGoogleSpin 4.2s linear infinite;
-}
-
-.hc-credit-pill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 45%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  pointer-events: none;
-  animation: hcCreditSheen 4.5s ease-in-out infinite;
-}
-
-.hc-credit-sparkle {
   display: inline-flex;
-  animation: hcCreditSparkleSpin 3.2s ease-in-out infinite;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(253, 251, 247, 0.95) 0%, rgba(248, 244, 236, 0.92) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    0 12px 30px rgba(28, 27, 26, 0.12),
+    0 3px 8px rgba(28, 27, 26, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  animation: hcCreditFloat 4s ease-in-out infinite;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-.hc-credit-chevron {
-  display: inline-flex;
-  opacity: 0.7;
-  transition: transform 0.22s ease, opacity 0.22s ease;
-}
-
-.hc-credit-pill-shell:hover .hc-credit-chevron {
-  transform: translateY(-2px);
-  opacity: 1;
-}
-
-/* Expanded Card with matching orbiting border */
-.hc-credit-card {
-  --hc-ring-gradient: conic-gradient(
+.hc-champagne-pill.is-dark {
+  --hc-pill-ring: conic-gradient(
     from var(--hc-google-angle),
     #4285F4 0deg,
     #EA4335 90deg,
@@ -175,60 +69,84 @@
     #34A853 270deg,
     #4285F4 360deg
   );
-  border: none !important;
-  animation: hcCreditPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  background: linear-gradient(160deg, rgba(24, 26, 34, 0.76) 0%, rgba(16, 18, 24, 0.82) 100%);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-.hc-credit-card.is-light {
-  --hc-ring-gradient: conic-gradient(
-    from var(--hc-google-angle),
-    rgba(189, 119, 98, 0.75) 0deg,
-    rgba(224, 169, 109, 0.7) 95deg,
-    rgba(100, 140, 214, 0.65) 190deg,
-    rgba(255, 255, 255, 0.95) 275deg,
-    rgba(189, 119, 98, 0.75) 360deg
-  );
-}
-
-.hc-credit-card::before {
+.hc-champagne-pill::before {
   content: '';
   position: absolute;
   inset: 0;
-  padding: 1.5px;
-  border-radius: 20px;
-  background: var(--hc-ring-gradient);
+  padding: 1.3px;
+  border-radius: 999px;
+  background: var(--hc-pill-ring);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  animation: hcGoogleSpin 5s linear infinite;
+  animation: hcGoogleSpin 5.5s linear infinite;
 }
 
-.hc-credit-row {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
-}
-
-.hc-credit-row:hover {
+.hc-champagne-pill:hover {
+  animation-play-state: paused;
   transform: translateY(-2px);
-  filter: brightness(1.04);
 }
 
-.hc-credit-row .hc-credit-arrow {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+.hc-micro-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
 }
 
-.hc-credit-row:hover .hc-credit-arrow {
-  transform: translate(2px, -2px);
+.hc-micro-chip:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(0.97);
+}
+
+.hc-micro-chip:active {
+  transform: scale(0.97);
+}
+
+.hc-chip-linkedin {
+  background: #D5E4EF;
+  color: #1A2B3C;
+}
+
+.hc-champagne-pill.is-dark .hc-chip-linkedin {
+  background: rgba(59, 130, 246, 0.22);
+  color: #e2eeff;
+}
+
+.hc-chip-antigravity {
+  background: #DDA18B;
+  color: #2C1610;
+}
+
+.hc-champagne-pill.is-dark .hc-chip-antigravity {
+  background: rgba(189, 119, 98, 0.28);
+  color: #ffe8e0;
+}
+
+.hc-chip-sparkle {
+  display: inline-flex;
+  animation: hcChipSparkle 3.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-credit-pill-shell,
-  .hc-credit-pill-shell::before,
-  .hc-credit-pill::before,
-  .hc-credit-pill::after,
-  .hc-credit-sparkle,
-  .hc-credit-card,
-  .hc-credit-card::before {
+  .hc-champagne-pill,
+  .hc-champagne-pill::before,
+  .hc-chip-sparkle {
     animation: none !important;
   }
 }

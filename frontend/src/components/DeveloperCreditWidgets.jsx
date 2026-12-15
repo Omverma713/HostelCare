@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '../hooks/ThemeContext';
@@ -23,233 +23,47 @@ export function AntigravityGlyph({ size = 14 }) {
   );
 }
 
-function getGlassPalette(isDark) {
-  if (isDark) {
-    return {
-      cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(189, 119, 98, 0.12) 100%), rgba(18, 20, 28, 0.56)',
-      cardBorder: '1px solid rgba(255, 255, 255, 0.2)',
-      cardShadow: '0 20px 48px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
-      textPrimary: '#f5f5f7',
-      textMuted: '#94a3b8',
-      textWarmMuted: '#e2b8a8',
-      headerLabel: '#e29578',
-      closeBg: 'rgba(255, 255, 255, 0.08)',
-      closeBorder: '1px solid rgba(255, 255, 255, 0.14)',
-      closeColor: '#cbd5e1',
-      divider: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.18), transparent)',
-      liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.22), rgba(37, 99, 235, 0.1))',
-      liRowBorder: '1px solid rgba(59, 130, 246, 0.35)',
-      liLabel: '#93c5fd',
-      agRowBg: 'linear-gradient(135deg, rgba(189, 119, 98, 0.22), rgba(245, 158, 11, 0.1))',
-      agRowBorder: '1px solid rgba(245, 158, 11, 0.32)',
-      agLabel: '#fcd34d',
-      agArrow: '#fdba74',
-    };
-  }
-  return {
-    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(246, 248, 252, 0.42) 55%, rgba(255, 245, 238, 0.48) 100%)',
-    cardBorder: '1px solid rgba(255, 255, 255, 0.86)',
-    cardShadow: '0 20px 44px rgba(28, 27, 26, 0.13), 0 0 0 1px rgba(189, 119, 98, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(189, 119, 98, 0.1)',
-    textPrimary: '#1C1B1A',
-    textMuted: '#5b564f',
-    textWarmMuted: '#7c5346',
-    headerLabel: '#a45742',
-    closeBg: 'rgba(255, 255, 255, 0.65)',
-    closeBorder: '1px solid rgba(28, 27, 26, 0.12)',
-    closeColor: '#4b4640',
-    divider: 'linear-gradient(to bottom, transparent, rgba(28, 27, 26, 0.14), transparent)',
-    liRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(219, 234, 254, 0.42))',
-    liRowBorder: '1px solid rgba(147, 197, 253, 0.55)',
-    liLabel: '#0a66c2',
-    agRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(254, 215, 170, 0.36))',
-    agRowBorder: '1px solid rgba(251, 146, 60, 0.38)',
-    agLabel: '#a45742',
-    agArrow: '#a45742',
-  };
-}
-
 /**
- * Design 3: Floating Glass Credit Mini-Card (bottom-right corner on web).
- * Adapts cleanly to both Light (frosted cream glass) and Dark (frosted obsidian glass).
+ * Warm Champagne Dual-Chip Floating Credit Pill (bottom-right corner on web).
+ * Direct 1-click hyperlinks to Om Verma's LinkedIn & Antigravity.
  */
 export function FloatingCreditCard() {
   const location = useLocation();
   const { theme } = useTheme();
-  const [collapsed, setCollapsed] = useState(false);
 
   if (Capacitor.isNativePlatform()) return null;
   if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
 
   const isDark = theme === 'dark';
-  const p = getGlassPalette(isDark);
-
-  if (collapsed) {
-    return (
-      <div className={`hc-credit-pill-shell ${isDark ? 'is-dark' : 'is-light'}`}>
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          title="Show Developer & AI Credits"
-          className="hc-credit-pill"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 15px',
-            borderRadius: '999px',
-            background: isDark ? p.cardBg : 'linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 248, 244, 0.9) 100%)',
-            backdropFilter: 'blur(24px) saturate(200%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(200%)',
-            color: p.textPrimary,
-            fontSize: '0.74rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            boxShadow: isDark
-              ? p.cardShadow
-              : '0 10px 26px rgba(28, 27, 26, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1)',
-          }}
-        >
-          <span className="hc-credit-sparkle" style={{ color: isDark ? '#4285F4' : '#BD7762' }}><AntigravityGlyph size={12} /></span>
-          <span>Om Verma × Antigravity</span>
-          <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
-        </button>
-      </div>
-    );
-  }
 
   return (
     <aside
       aria-label="Developer and AI Engineering Credits"
-      className={`hc-credit-card ${isDark ? 'is-dark' : 'is-light'}`}
-      style={{
-        position: 'fixed',
-        right: '20px',
-        bottom: '28px',
-        zIndex: 900,
-        width: '264px',
-        borderRadius: '20px',
-        padding: '13px 14px',
-        background: p.cardBg,
-        backdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
-        WebkitBackdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
-        border: p.cardBorder,
-        boxShadow: p.cardShadow,
-        color: p.textPrimary,
-      }}
+      className={`hc-champagne-pill ${isDark ? 'is-dark' : 'is-light'}`}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-        <span style={{ fontSize: '0.64rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: p.headerLabel }}>
-          ✦ Developer &amp; AI Credit
+      <a
+        href={CREATOR_LINKEDIN_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hc-micro-chip hc-chip-linkedin"
+        title="Connect with Om Verma on LinkedIn"
+      >
+        <LinkedInGlyph size={14} />
+        <span>Om Verma</span>
+      </a>
+
+      <a
+        href={ANTIGRAVITY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hc-micro-chip hc-chip-antigravity"
+        title="Built with Antigravity"
+      >
+        <span className="hc-chip-sparkle">
+          <AntigravityGlyph size={13} />
         </span>
-        <button
-          type="button"
-          onClick={() => setCollapsed(true)}
-          aria-label="Minimize credit card"
-          title="Minimize"
-          style={{
-            width: '22px',
-            height: '22px',
-            borderRadius: '50%',
-            border: p.closeBorder,
-            background: p.closeBg,
-            color: p.closeColor,
-            fontSize: '11px',
-            lineHeight: 1,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          ✕
-        </button>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <a
-          href={CREATOR_LINKEDIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hc-credit-row"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 11px',
-            borderRadius: '12px',
-            background: p.liRowBg,
-            border: p.liRowBorder,
-            color: p.textPrimary,
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-            <span
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
-                background: '#0a66c2',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
-              }}
-            >
-              <LinkedInGlyph size={14} />
-            </span>
-            <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: p.liLabel, fontWeight: 700, lineHeight: 1.15 }}>Creator</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
-            </span>
-          </span>
-          <span className="hc-credit-arrow" style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
-        </a>
-
-        <a
-          href={ANTIGRAVITY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hc-credit-row"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 11px',
-            borderRadius: '12px',
-            background: p.agRowBg,
-            border: p.agRowBorder,
-            color: p.textPrimary,
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-            <span
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #BD7762 0%, #f59e0b 100%)',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.32)',
-              }}
-            >
-              <AntigravityGlyph size={14} />
-            </span>
-            <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: p.agLabel, fontWeight: 700, lineHeight: 1.15 }}>AI Engineering Partner</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Antigravity</span>
-            </span>
-          </span>
-          <span className="hc-credit-arrow" style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
-        </a>
-      </div>
+        <span>Antigravity</span>
+      </a>
     </aside>
   );
 }
