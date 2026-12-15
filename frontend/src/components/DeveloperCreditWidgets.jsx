@@ -96,14 +96,16 @@ export function FloatingCreditCard() {
             gap: '8px',
             padding: '8px 15px',
             borderRadius: '999px',
-            background: p.cardBg,
+            background: theme === 'dark' ? p.cardBg : 'linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 248, 244, 0.9) 100%)',
             backdropFilter: 'blur(24px) saturate(200%)',
             WebkitBackdropFilter: 'blur(24px) saturate(200%)',
             color: p.textPrimary,
             fontSize: '0.74rem',
             fontWeight: 600,
             cursor: 'pointer',
-            boxShadow: p.cardShadow,
+            boxShadow: theme === 'dark'
+              ? p.cardShadow
+              : '0 10px 26px rgba(28, 27, 26, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1)',
           }}
         >
           <span className="hc-credit-sparkle" style={{ color: '#4285F4' }}><AntigravityGlyph size={12} /></span>
@@ -120,8 +122,8 @@ export function FloatingCreditCard() {
       className="hc-credit-card"
       style={{
         position: 'fixed',
-        right: '18px',
-        bottom: '18px',
+        right: '20px',
+        bottom: '28px',
         zIndex: 900,
         width: '264px',
         borderRadius: '20px',
