@@ -1,0 +1,111 @@
+@keyframes hcCreditFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes hcCreditSheen {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes hcCreditSparkleSpin {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(18deg) scale(1.18);
+  }
+}
+
+@keyframes hcCreditPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hc-credit-pill {
+  position: relative;
+  overflow: hidden;
+  animation: hcCreditFloat 3.6s ease-in-out infinite;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.hc-credit-pill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  pointer-events: none;
+  animation: hcCreditSheen 4.5s ease-in-out infinite;
+}
+
+.hc-credit-pill:hover {
+  animation-play-state: paused;
+  transform: translateY(-3px) scale(1.03);
+}
+
+.hc-credit-pill:active {
+  transform: scale(0.97);
+}
+
+.hc-credit-sparkle {
+  display: inline-flex;
+  animation: hcCreditSparkleSpin 3.2s ease-in-out infinite;
+}
+
+.hc-credit-chevron {
+  display: inline-flex;
+  opacity: 0.65;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.hc-credit-pill:hover .hc-credit-chevron {
+  transform: translateY(-2px);
+  opacity: 1;
+}
+
+.hc-credit-card {
+  animation: hcCreditPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hc-credit-row {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.hc-credit-row:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+}
+
+.hc-credit-row .hc-credit-arrow {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hc-credit-row:hover .hc-credit-arrow {
+  transform: translate(2px, -2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-credit-pill,
+  .hc-credit-pill::after,
+  .hc-credit-sparkle,
+  .hc-credit-card {
+    animation: none !important;
+  }
+}

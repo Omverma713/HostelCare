@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '../hooks/ThemeContext';
+import './DeveloperCreditWidgets.css';
 
 export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-a4a098256/';
 export const ANTIGRAVITY_URL = 'https://antigravity.google';
@@ -87,6 +88,7 @@ export function FloatingCreditCard() {
         type="button"
         onClick={() => setCollapsed(false)}
         title="Show Developer & AI Credits"
+        className="hc-credit-pill"
         style={{
           position: 'fixed',
           right: '18px',
@@ -94,13 +96,13 @@ export function FloatingCreditCard() {
           zIndex: 900,
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '7px',
+          gap: '8px',
           padding: '8px 14px',
           borderRadius: '999px',
           border: p.cardBorder,
           background: p.cardBg,
-          backdropFilter: 'blur(20px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+          backdropFilter: 'blur(24px) saturate(200%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(200%)',
           color: p.textPrimary,
           fontSize: '0.74rem',
           fontWeight: 600,
@@ -108,8 +110,9 @@ export function FloatingCreditCard() {
           boxShadow: p.cardShadow,
         }}
       >
-        <span style={{ color: '#d97757', display: 'inline-flex' }}><AntigravityGlyph size={12} /></span>
+        <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
         <span>Om Verma × Antigravity</span>
+        <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
       </button>
     );
   }
@@ -117,6 +120,7 @@ export function FloatingCreditCard() {
   return (
     <aside
       aria-label="Developer and AI Engineering Credits"
+      className="hc-credit-card"
       style={{
         position: 'fixed',
         right: '18px',
@@ -166,6 +170,7 @@ export function FloatingCreditCard() {
           href={CREATOR_LINKEDIN_URL}
           target="_blank"
           rel="noopener noreferrer"
+          className="hc-credit-row"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -200,13 +205,14 @@ export function FloatingCreditCard() {
               <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
             </span>
           </span>
-          <span style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
+          <span className="hc-credit-arrow" style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
 
         <a
           href={ANTIGRAVITY_URL}
           target="_blank"
           rel="noopener noreferrer"
+          className="hc-credit-row"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -241,7 +247,7 @@ export function FloatingCreditCard() {
               <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Antigravity</span>
             </span>
           </span>
-          <span style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
+          <span className="hc-credit-arrow" style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
       </div>
     </aside>
