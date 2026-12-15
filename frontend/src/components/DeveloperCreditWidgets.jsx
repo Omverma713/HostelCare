@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '../hooks/ThemeContext';
 
-export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-713b19280/';
+export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-a4a098256/';
 export const ANTIGRAVITY_URL = 'https://antigravity.google';
 
 export function LinkedInGlyph({ size = 14 }) {
@@ -46,22 +46,22 @@ function getGlassPalette(isDark) {
     };
   }
   return {
-    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 247, 242, 0.72) 100%)',
-    cardBorder: '1px solid rgba(189, 119, 98, 0.26)',
-    cardShadow: '0 18px 42px rgba(28, 27, 26, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(246, 248, 252, 0.42) 55%, rgba(255, 245, 238, 0.48) 100%)',
+    cardBorder: '1px solid rgba(255, 255, 255, 0.86)',
+    cardShadow: '0 20px 44px rgba(28, 27, 26, 0.13), 0 0 0 1px rgba(189, 119, 98, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(189, 119, 98, 0.1)',
     textPrimary: '#1C1B1A',
     textMuted: '#5b564f',
     textWarmMuted: '#7c5346',
     headerLabel: '#a45742',
-    closeBg: 'rgba(28, 27, 26, 0.06)',
-    closeBorder: '1px solid rgba(28, 27, 26, 0.14)',
+    closeBg: 'rgba(255, 255, 255, 0.65)',
+    closeBorder: '1px solid rgba(28, 27, 26, 0.12)',
     closeColor: '#4b4640',
     divider: 'linear-gradient(to bottom, transparent, rgba(28, 27, 26, 0.14), transparent)',
-    liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.08), rgba(37, 99, 235, 0.04))',
-    liRowBorder: '1px solid rgba(10, 102, 194, 0.22)',
+    liRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(219, 234, 254, 0.42))',
+    liRowBorder: '1px solid rgba(147, 197, 253, 0.55)',
     liLabel: '#0a66c2',
-    agRowBg: 'linear-gradient(135deg, rgba(189, 119, 98, 0.12), rgba(245, 158, 11, 0.06))',
-    agRowBorder: '1px solid rgba(189, 119, 98, 0.28)',
+    agRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(254, 215, 170, 0.36))',
+    agRowBorder: '1px solid rgba(251, 146, 60, 0.38)',
     agLabel: '#a45742',
     agArrow: '#a45742',
   };
@@ -126,8 +126,8 @@ export function FloatingCreditCard() {
         borderRadius: '20px',
         padding: '13px 14px',
         background: p.cardBg,
-        backdropFilter: 'blur(24px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        backdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
+        WebkitBackdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
         border: p.cardBorder,
         boxShadow: p.cardShadow,
         color: p.textPrimary,

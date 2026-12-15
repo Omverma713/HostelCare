@@ -40,7 +40,7 @@ export default function AppFooter() {
           </a>
 
           <a
-            href="https://www.linkedin.com/in/om-verma-713b19280/"
+            href="https://www.linkedin.com/in/om-verma-a4a098256/"
             target="_blank"
             rel="noopener noreferrer"
             className="footer-hyperlink-btn link-linkedin"
