@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { SplitCreatorBanner } from '../components/DeveloperCreditWidgets';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/ThemeContext';
@@ -1536,6 +1537,9 @@ export default function Login() {
             </div>
           </div>
         )}
+
+        {/* Design 4: Split Creator (LinkedIn) & Antigravity AI Banner */}
+        <SplitCreatorBanner />
 
       </div>
     </div>
