@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
+import { useTheme } from '../hooks/ThemeContext';
 
 export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-713b19280/';
 export const ANTIGRAVITY_URL = 'https://antigravity.google';
@@ -21,16 +22,64 @@ export function AntigravityGlyph({ size = 14 }) {
   );
 }
 
+function getGlassPalette(isDark) {
+  if (isDark) {
+    return {
+      cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(189, 119, 98, 0.12) 100%), rgba(18, 20, 28, 0.56)',
+      cardBorder: '1px solid rgba(255, 255, 255, 0.2)',
+      cardShadow: '0 20px 48px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+      textPrimary: '#f5f5f7',
+      textMuted: '#94a3b8',
+      textWarmMuted: '#e2b8a8',
+      headerLabel: '#e29578',
+      closeBg: 'rgba(255, 255, 255, 0.08)',
+      closeBorder: '1px solid rgba(255, 255, 255, 0.14)',
+      closeColor: '#cbd5e1',
+      divider: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.18), transparent)',
+      liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.22), rgba(37, 99, 235, 0.1))',
+      liRowBorder: '1px solid rgba(59, 130, 246, 0.35)',
+      liLabel: '#93c5fd',
+      agRowBg: 'linear-gradient(135deg, rgba(189, 119, 98, 0.22), rgba(245, 158, 11, 0.1))',
+      agRowBorder: '1px solid rgba(245, 158, 11, 0.32)',
+      agLabel: '#fcd34d',
+      agArrow: '#fdba74',
+    };
+  }
+  return {
+    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 247, 242, 0.72) 100%)',
+    cardBorder: '1px solid rgba(189, 119, 98, 0.26)',
+    cardShadow: '0 18px 42px rgba(28, 27, 26, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+    textPrimary: '#1C1B1A',
+    textMuted: '#5b564f',
+    textWarmMuted: '#7c5346',
+    headerLabel: '#a45742',
+    closeBg: 'rgba(28, 27, 26, 0.06)',
+    closeBorder: '1px solid rgba(28, 27, 26, 0.14)',
+    closeColor: '#4b4640',
+    divider: 'linear-gradient(to bottom, transparent, rgba(28, 27, 26, 0.14), transparent)',
+    liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.08), rgba(37, 99, 235, 0.04))',
+    liRowBorder: '1px solid rgba(10, 102, 194, 0.22)',
+    liLabel: '#0a66c2',
+    agRowBg: 'linear-gradient(135deg, rgba(189, 119, 98, 0.12), rgba(245, 158, 11, 0.06))',
+    agRowBorder: '1px solid rgba(189, 119, 98, 0.28)',
+    agLabel: '#a45742',
+    agArrow: '#a45742',
+  };
+}
+
 /**
  * Design 3: Floating Glass Credit Mini-Card (bottom-right corner on web).
- * Polished dark glassmorphism with warm amber/terracotta ambient glow.
+ * Adapts cleanly to both Light (frosted cream glass) and Dark (frosted obsidian glass).
  */
 export function FloatingCreditCard() {
   const location = useLocation();
+  const { theme } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
 
   if (Capacitor.isNativePlatform()) return null;
   if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
+
+  const p = getGlassPalette(theme === 'dark');
 
   if (collapsed) {
     return (
@@ -48,18 +97,18 @@ export function FloatingCreditCard() {
           gap: '7px',
           padding: '8px 14px',
           borderRadius: '999px',
-          border: '1px solid rgba(255, 255, 255, 0.22)',
-          background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(20, 22, 30, 0.46))',
+          border: p.cardBorder,
+          background: p.cardBg,
           backdropFilter: 'blur(20px) saturate(180%)',
           WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          color: '#faf7f2',
+          color: p.textPrimary,
           fontSize: '0.74rem',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+          boxShadow: p.cardShadow,
         }}
       >
-        <span style={{ color: '#f59e0b', display: 'inline-flex' }}><AntigravityGlyph size={12} /></span>
+        <span style={{ color: '#d97757', display: 'inline-flex' }}><AntigravityGlyph size={12} /></span>
         <span>Om Verma × Antigravity</span>
       </button>
     );
@@ -76,16 +125,16 @@ export function FloatingCreditCard() {
         width: '264px',
         borderRadius: '20px',
         padding: '13px 14px',
-        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(189, 119, 98, 0.12) 100%), rgba(18, 20, 28, 0.42)',
+        background: p.cardBg,
         backdropFilter: 'blur(24px) saturate(180%)',
         WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-        border: '1px solid rgba(255, 255, 255, 0.2)',
-        boxShadow: '0 20px 48px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06)',
-        color: '#f5f5f7',
+        border: p.cardBorder,
+        boxShadow: p.cardShadow,
+        color: p.textPrimary,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-        <span style={{ fontSize: '0.64rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#e29578' }}>
+        <span style={{ fontSize: '0.64rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: p.headerLabel }}>
           ✦ Developer &amp; AI Credit
         </span>
         <button
@@ -97,9 +146,9 @@ export function FloatingCreditCard() {
             width: '22px',
             height: '22px',
             borderRadius: '50%',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            background: 'rgba(255, 255, 255, 0.06)',
-            color: '#cbd5e1',
+            border: p.closeBorder,
+            background: p.closeBg,
+            color: p.closeColor,
             fontSize: '11px',
             lineHeight: 1,
             cursor: 'pointer',
@@ -124,11 +173,10 @@ export function FloatingCreditCard() {
             gap: '10px',
             padding: '8px 11px',
             borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(10, 102, 194, 0.2), rgba(37, 99, 235, 0.1))',
-            border: '1px solid rgba(59, 130, 246, 0.35)',
-            color: '#ffffff',
+            background: p.liRowBg,
+            border: p.liRowBorder,
+            color: p.textPrimary,
             textDecoration: 'none',
-            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
@@ -142,17 +190,17 @@ export function FloatingCreditCard() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(10, 102, 194, 0.45)',
+                boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
               }}
             >
               <LinkedInGlyph size={14} />
             </span>
             <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: '#93c5fd', fontWeight: 600, lineHeight: 1.15 }}>Creator</span>
+              <span style={{ display: 'block', fontSize: '0.62rem', color: p.liLabel, fontWeight: 700, lineHeight: 1.15 }}>Creator</span>
               <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
             </span>
           </span>
-          <span style={{ color: '#93c5fd', fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
+          <span style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
 
         <a
@@ -166,11 +214,10 @@ export function FloatingCreditCard() {
             gap: '10px',
             padding: '8px 11px',
             borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(189, 119, 98, 0.2), rgba(245, 158, 11, 0.1))',
-            border: '1px solid rgba(245, 158, 11, 0.32)',
-            color: '#ffffff',
+            background: p.agRowBg,
+            border: p.agRowBorder,
+            color: p.textPrimary,
             textDecoration: 'none',
-            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
@@ -184,17 +231,17 @@ export function FloatingCreditCard() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.38)',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.32)',
               }}
             >
               <AntigravityGlyph size={14} />
             </span>
             <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: '#fcd34d', fontWeight: 600, lineHeight: 1.15 }}>AI Engineering Partner</span>
+              <span style={{ display: 'block', fontSize: '0.62rem', color: p.agLabel, fontWeight: 700, lineHeight: 1.15 }}>AI Engineering Partner</span>
               <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Antigravity</span>
             </span>
           </span>
-          <span style={{ color: '#fdba74', fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
+          <span style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
       </div>
     </aside>
@@ -203,20 +250,24 @@ export function FloatingCreditCard() {
 
 /**
  * Design 4: Split Creator & AI Banner (always side-by-side 2-column layout below Login card).
+ * Adapts cleanly to both Light and Dark themes.
  */
 export function SplitCreatorBanner() {
+  const { theme } = useTheme();
+  const p = getGlassPalette(theme === 'dark');
+
   return (
     <div
       style={{
         marginTop: '16px',
         borderRadius: '18px',
         padding: '13px 14px',
-        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(189, 119, 98, 0.1) 100%), rgba(18, 20, 28, 0.44)',
+        background: p.cardBg,
         backdropFilter: 'blur(22px) saturate(180%)',
         WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-        border: '1px solid rgba(255, 255, 255, 0.18)',
-        boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
-        color: '#f5f5f7',
+        border: p.cardBorder,
+        boxShadow: p.cardShadow,
+        color: p.textPrimary,
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr) 1px minmax(0, 1fr)',
         alignItems: 'stretch',
@@ -238,7 +289,7 @@ export function SplitCreatorBanner() {
               fontSize: '0.7rem',
               fontWeight: 800,
               flexShrink: 0,
-              boxShadow: '0 3px 10px rgba(37, 99, 235, 0.4)',
+              boxShadow: '0 3px 10px rgba(37, 99, 235, 0.35)',
             }}
           >
             OV
@@ -247,7 +298,7 @@ export function SplitCreatorBanner() {
             <div style={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Om Verma
             </div>
-            <div style={{ fontSize: '0.64rem', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: '0.64rem', color: p.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               ITER Student
             </div>
           </div>
@@ -269,7 +320,7 @@ export function SplitCreatorBanner() {
             fontSize: '0.71rem',
             fontWeight: 600,
             whiteSpace: 'nowrap',
-            boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
+            boxShadow: '0 4px 12px rgba(10, 102, 194, 0.3)',
           }}
         >
           <LinkedInGlyph size={12} />
@@ -277,7 +328,7 @@ export function SplitCreatorBanner() {
         </a>
       </div>
 
-      <div style={{ width: '1px', background: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.16), transparent)' }} />
+      <div style={{ width: '1px', background: p.divider }} />
 
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '9px', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -292,7 +343,7 @@ export function SplitCreatorBanner() {
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              boxShadow: '0 3px 10px rgba(245, 158, 11, 0.35)',
+              boxShadow: '0 3px 10px rgba(245, 158, 11, 0.32)',
             }}
           >
             <AntigravityGlyph size={14} />
@@ -301,7 +352,7 @@ export function SplitCreatorBanner() {
             <div style={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Antigravity
             </div>
-            <div style={{ fontSize: '0.64rem', color: '#e2b8a8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: '0.64rem', color: p.textWarmMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               AI Partner
             </div>
           </div>
@@ -323,7 +374,7 @@ export function SplitCreatorBanner() {
             fontSize: '0.71rem',
             fontWeight: 600,
             whiteSpace: 'nowrap',
-            boxShadow: '0 4px 12px rgba(189, 119, 98, 0.32)',
+            boxShadow: '0 4px 12px rgba(189, 119, 98, 0.28)',
           }}
         >
           <AntigravityGlyph size={12} />
