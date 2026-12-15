@@ -51,7 +51,16 @@
   }
 }
 
+/* Shared theme-adaptive orbiting border gradients */
 .hc-credit-pill-shell {
+  --hc-ring-gradient: conic-gradient(
+    from var(--hc-google-angle),
+    #4285F4 0deg,
+    #EA4335 90deg,
+    #FBBC05 180deg,
+    #34A853 270deg,
+    #4285F4 360deg
+  );
   position: fixed;
   right: 20px;
   bottom: 28px;
@@ -61,24 +70,33 @@
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.hc-credit-pill-shell.is-light {
+  --hc-ring-gradient: conic-gradient(
+    from var(--hc-google-angle),
+    rgba(189, 119, 98, 0.85) 0deg,
+    rgba(224, 169, 109, 0.8) 95deg,
+    rgba(100, 140, 214, 0.72) 190deg,
+    rgba(255, 255, 255, 0.95) 275deg,
+    rgba(189, 119, 98, 0.85) 360deg
+  );
+}
+
 .hc-credit-pill-shell::before {
   content: '';
   position: absolute;
   inset: -3px;
   border-radius: 999px;
-  background: conic-gradient(
-    from var(--hc-google-angle),
-    #4285F4 0deg,
-    #EA4335 90deg,
-    #FBBC05 180deg,
-    #34A853 270deg,
-    #4285F4 360deg
-  );
+  background: var(--hc-ring-gradient);
   filter: blur(10px);
-  opacity: 0.32;
+  opacity: 0.48;
   z-index: -1;
-  animation: hcGoogleSpin 3.8s linear infinite;
+  animation: hcGoogleSpin 4.2s linear infinite;
   transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
+.hc-credit-pill-shell.is-light::before {
+  opacity: 0.22;
+  filter: blur(8px);
 }
 
 .hc-credit-pill-shell:hover {
@@ -87,8 +105,12 @@
 }
 
 .hc-credit-pill-shell:hover::before {
-  opacity: 0.58;
+  opacity: 0.72;
   filter: blur(12px);
+}
+
+.hc-credit-pill-shell.is-light:hover::before {
+  opacity: 0.36;
 }
 
 .hc-credit-pill-shell:active {
@@ -101,26 +123,18 @@
   border: none !important;
 }
 
-/* Crisp 1.8px animated Google 4-color border ring (keeps frosted glass interior intact) */
 .hc-credit-pill::before {
   content: '';
   position: absolute;
   inset: 0;
-  padding: 1.8px;
+  padding: 1.5px;
   border-radius: 999px;
-  background: conic-gradient(
-    from var(--hc-google-angle),
-    #4285F4 0deg,
-    #EA4335 90deg,
-    #FBBC05 180deg,
-    #34A853 270deg,
-    #4285F4 360deg
-  );
+  background: var(--hc-ring-gradient);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  animation: hcGoogleSpin 3.8s linear infinite;
+  animation: hcGoogleSpin 4.2s linear infinite;
 }
 
 .hc-credit-pill::after {
@@ -130,7 +144,7 @@
   left: 0;
   width: 45%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
   pointer-events: none;
   animation: hcCreditSheen 4.5s ease-in-out infinite;
 }
@@ -151,8 +165,43 @@
   opacity: 1;
 }
 
+/* Expanded Card with matching orbiting border */
 .hc-credit-card {
+  --hc-ring-gradient: conic-gradient(
+    from var(--hc-google-angle),
+    #4285F4 0deg,
+    #EA4335 90deg,
+    #FBBC05 180deg,
+    #34A853 270deg,
+    #4285F4 360deg
+  );
+  border: none !important;
   animation: hcCreditPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hc-credit-card.is-light {
+  --hc-ring-gradient: conic-gradient(
+    from var(--hc-google-angle),
+    rgba(189, 119, 98, 0.75) 0deg,
+    rgba(224, 169, 109, 0.7) 95deg,
+    rgba(100, 140, 214, 0.65) 190deg,
+    rgba(255, 255, 255, 0.95) 275deg,
+    rgba(189, 119, 98, 0.75) 360deg
+  );
+}
+
+.hc-credit-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: 20px;
+  background: var(--hc-ring-gradient);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: hcGoogleSpin 5s linear infinite;
 }
 
 .hc-credit-row {
@@ -178,7 +227,8 @@
   .hc-credit-pill::before,
   .hc-credit-pill::after,
   .hc-credit-sparkle,
-  .hc-credit-card {
+  .hc-credit-card,
+  .hc-credit-card::before {
     animation: none !important;
   }
 }

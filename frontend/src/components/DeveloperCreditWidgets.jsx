@@ -80,11 +80,12 @@ export function FloatingCreditCard() {
   if (Capacitor.isNativePlatform()) return null;
   if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
 
-  const p = getGlassPalette(theme === 'dark');
+  const isDark = theme === 'dark';
+  const p = getGlassPalette(isDark);
 
   if (collapsed) {
     return (
-      <div className="hc-credit-pill-shell">
+      <div className={`hc-credit-pill-shell ${isDark ? 'is-dark' : 'is-light'}`}>
         <button
           type="button"
           onClick={() => setCollapsed(false)}
@@ -96,19 +97,19 @@ export function FloatingCreditCard() {
             gap: '8px',
             padding: '8px 15px',
             borderRadius: '999px',
-            background: theme === 'dark' ? p.cardBg : 'linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 248, 244, 0.9) 100%)',
+            background: isDark ? p.cardBg : 'linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 248, 244, 0.9) 100%)',
             backdropFilter: 'blur(24px) saturate(200%)',
             WebkitBackdropFilter: 'blur(24px) saturate(200%)',
             color: p.textPrimary,
             fontSize: '0.74rem',
             fontWeight: 600,
             cursor: 'pointer',
-            boxShadow: theme === 'dark'
+            boxShadow: isDark
               ? p.cardShadow
               : '0 10px 26px rgba(28, 27, 26, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1)',
           }}
         >
-          <span className="hc-credit-sparkle" style={{ color: '#4285F4' }}><AntigravityGlyph size={12} /></span>
+          <span className="hc-credit-sparkle" style={{ color: isDark ? '#4285F4' : '#BD7762' }}><AntigravityGlyph size={12} /></span>
           <span>Om Verma × Antigravity</span>
           <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
         </button>
@@ -119,7 +120,7 @@ export function FloatingCreditCard() {
   return (
     <aside
       aria-label="Developer and AI Engineering Credits"
-      className="hc-credit-card"
+      className={`hc-credit-card ${isDark ? 'is-dark' : 'is-light'}`}
       style={{
         position: 'fixed',
         right: '20px',
