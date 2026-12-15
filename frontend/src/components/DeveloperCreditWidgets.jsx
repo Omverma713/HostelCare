@@ -84,36 +84,33 @@ export function FloatingCreditCard() {
 
   if (collapsed) {
     return (
-      <button
-        type="button"
-        onClick={() => setCollapsed(false)}
-        title="Show Developer & AI Credits"
-        className="hc-credit-pill"
-        style={{
-          position: 'fixed',
-          right: '18px',
-          bottom: '18px',
-          zIndex: 900,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '8px 14px',
-          borderRadius: '999px',
-          border: p.cardBorder,
-          background: p.cardBg,
-          backdropFilter: 'blur(24px) saturate(200%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(200%)',
-          color: p.textPrimary,
-          fontSize: '0.74rem',
-          fontWeight: 600,
-          cursor: 'pointer',
-          boxShadow: p.cardShadow,
-        }}
-      >
-        <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
-        <span>Om Verma × Antigravity</span>
-        <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
-      </button>
+      <div className="hc-credit-pill-shell">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          title="Show Developer & AI Credits"
+          className="hc-credit-pill"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '8px 15px',
+            borderRadius: '999px',
+            background: p.cardBg,
+            backdropFilter: 'blur(24px) saturate(200%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(200%)',
+            color: p.textPrimary,
+            fontSize: '0.74rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: p.cardShadow,
+          }}
+        >
+          <span className="hc-credit-sparkle" style={{ color: '#4285F4' }}><AntigravityGlyph size={12} /></span>
+          <span>Om Verma × Antigravity</span>
+          <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
+        </button>
+      </div>
     );
   }
 
