@@ -97,21 +97,14 @@ export function FloatingCreditCard() {
 
   return (
     <div ref={orbRef} className={`hc-orb-root ${open ? 'is-open' : ''}`}>
-      {/* Flowing dashed radial orbit arcs */}
-      <svg className="hc-orb-arcs" viewBox="0 0 185 185" fill="none" aria-hidden="true">
+      {/* Single clean radial orbit arc centered on the 56x56 orb (cx=142, cy=142) */}
+      <svg className="hc-orb-arcs" viewBox="0 0 170 170" fill="none" aria-hidden="true">
         <path
           className="hc-orb-arc-path"
-          d="M 152 30 A 122 122 0 0 0 30 152"
+          d="M 142 44 A 98 98 0 0 0 44 142"
           stroke={palette.arcStroke}
-          strokeWidth="1.3"
-          strokeDasharray="4 4"
-        />
-        <path
-          className="hc-orb-arc-path"
-          d="M 152 62 A 90 90 0 0 0 62 152"
-          stroke={palette.arcStroke}
-          strokeWidth="1.1"
-          strokeDasharray="3 5"
+          strokeWidth="1.4"
+          strokeDasharray="4 5"
         />
       </svg>
 

@@ -84,13 +84,13 @@
 
 .hc-orb-arcs {
   position: absolute;
-  right: -8px;
-  bottom: -8px;
-  width: 185px;
-  height: 185px;
+  right: 0;
+  bottom: 0;
+  width: 170px;
+  height: 170px;
   pointer-events: none;
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(0.82);
   transform-origin: bottom right;
   transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -233,13 +233,13 @@
 }
 
 .hc-orb-bubble.pos-top {
-  right: 6px;
-  bottom: 78px;
+  right: 2px;
+  bottom: 94px;
 }
 
 .hc-orb-bubble.pos-left {
-  right: 78px;
-  bottom: 14px;
+  right: 72px;
+  bottom: 36px;
   animation-delay: 0.05s;
 }
 
