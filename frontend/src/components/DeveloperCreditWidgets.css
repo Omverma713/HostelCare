@@ -248,6 +248,78 @@
   animation: hcSparkleGentle 3.2s ease-in-out infinite;
 }
 
+/* ── Mobile Web Disclaimer Modal Responsive Layout ────────────────────────── */
+.hc-disclaimer-card {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hc-disclaimer-body {
+  padding: 24px 24px 22px;
+}
+
+.hc-disclaimer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* ── Mobile Web Optimization (<= 640px) ───────────────────────────────────── */
+@media (max-width: 640px) {
+  .hc-orb-root {
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    width: 48px;
+    height: 48px;
+  }
+
+  .hc-orb-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .hc-orb-arcs {
+    width: 148px;
+    height: 148px;
+  }
+
+  .hc-orb-bubble {
+    padding: 6px 11px 6px 6px;
+    font-size: 0.72rem;
+    gap: 6px;
+  }
+
+  .hc-orb-bubble.pos-top {
+    right: 0px;
+    bottom: 72px;
+  }
+
+  .hc-orb-bubble.pos-left {
+    right: 58px;
+    bottom: 26px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hc-disclaimer-body {
+    padding: 20px 18px 18px;
+  }
+
+  .hc-disclaimer-actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+@media (hover: none) {
+  .hc-orb-btn:hover,
+  .hc-orb-bubble:hover {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hc-orb-btn,
   .hc-orb-btn::before,

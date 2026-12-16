@@ -7,6 +7,7 @@ import {
   CREATOR_LINKEDIN_URL,
   LinkedInGlyph,
 } from './DeveloperCreditWidgets';
+import './DeveloperCreditWidgets.css';
 
 const SESSION_KEY = 'hc_web_disclaimer_dismissed';
 
@@ -66,12 +67,13 @@ export default function WebDisclaimerModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        className="hc-disclaimer-card"
         style={{
           position: 'relative',
           width: '100%',
           maxWidth: '470px',
           borderRadius: '24px',
-          overflow: 'hidden',
+          overflowX: 'hidden',
           background: 'linear-gradient(180deg, #FDFBF7 0%, #F7F2EA 100%)',
           color: '#1C1B1A',
           border: '1px solid rgba(189, 119, 98, 0.34)',
@@ -86,7 +88,7 @@ export default function WebDisclaimerModal() {
           }}
         />
 
-        <div style={{ padding: '24px 24px 22px' }}>
+        <div className="hc-disclaimer-body">
           <button
             type="button"
             onClick={handleClose}
@@ -169,14 +171,7 @@ export default function WebDisclaimerModal() {
             }}
           />
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '10px',
-              marginBottom: '14px',
-            }}
-          >
+          <div className="hc-disclaimer-actions">
             <a
               href={CREATOR_LINKEDIN_URL}
               target="_blank"
