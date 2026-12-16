@@ -1,9 +1,9 @@
 @keyframes hcCreditFloat {
   0%, 100% {
-    transform: translateY(0px);
+    transform: perspective(650px) translateY(0px) rotateX(0deg) rotateY(0deg);
   }
   50% {
-    transform: translateY(-3px);
+    transform: perspective(650px) translateY(-3px) rotateX(0deg) rotateY(0deg);
   }
 }
 
@@ -28,11 +28,33 @@
 @keyframes hcCreditPopIn {
   0% {
     opacity: 0;
-    transform: translateY(12px) scale(0.94);
+    transform: perspective(700px) translateY(12px) scale(0.94);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: perspective(700px) translateY(0) scale(1);
+  }
+}
+
+@keyframes hcTaglineSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hcKudosFloatUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.2);
   }
 }
 
@@ -41,10 +63,10 @@
   overflow: hidden;
   animation: hcCreditFloat 3.8s ease-in-out infinite;
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.28s ease,
-    border-color 0.28s ease,
-    padding 0.25s ease;
+    border-color 0.28s ease;
+  will-change: transform;
 }
 
 /* Cursor-tracking warm spotlight inside frosted glass */
@@ -55,7 +77,7 @@
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(
-    110px circle at var(--mx, 50%) var(--my, 50%),
+    120px circle at var(--mx, 50%) var(--my, 50%),
     rgba(189, 119, 98, 0.22),
     rgba(245, 158, 11, 0.08) 45%,
     transparent 75%
@@ -83,8 +105,8 @@
 }
 
 .hc-credit-pill:hover {
-  animation-play-state: paused;
-  transform: translateY(-4px) scale(1.035);
+  animation: none;
+  transform: perspective(650px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.035);
   border-color: rgba(189, 119, 98, 0.52) !important;
   box-shadow:
     0 16px 34px rgba(189, 119, 98, 0.22),
@@ -92,8 +114,39 @@
     inset 0 1.5px 0 rgba(255, 255, 255, 1) !important;
 }
 
-.hc-credit-pill:active {
-  transform: translateY(-1px) scale(0.97);
+/* Feature 3: Hover-to-Peek Quick Links inside Pill */
+.hc-pill-quick-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(-4px);
+  transition: max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.25s ease;
+}
+
+.hc-credit-pill:hover .hc-pill-quick-links,
+.hc-credit-pill:focus-within .hc-pill-quick-links {
+  max-width: 72px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.hc-pill-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.hc-pill-mini-btn:hover {
+  transform: scale(1.14);
+  filter: brightness(1.08);
 }
 
 .hc-credit-sparkle {
@@ -117,8 +170,17 @@
   color: #BD7762;
 }
 
+/* Feature 1: 3D Magnetic Tilt on Expanded Card */
 .hc-credit-card {
   animation: hcCreditPopIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.hc-tagline-slide {
+  display: inline-block;
+  animation: hcTaglineSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hc-credit-row {
@@ -144,11 +206,39 @@
   transform: translate(2.5px, -2.5px);
 }
 
+.hc-copy-btn,
+.hc-kudos-btn {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.hc-copy-btn:hover,
+.hc-kudos-btn:hover {
+  transform: translateY(-1px);
+}
+
+.hc-copy-btn:active,
+.hc-kudos-btn:active {
+  transform: scale(0.95);
+}
+
+.hc-kudos-pop {
+  position: absolute;
+  top: -12px;
+  right: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #BD7762;
+  pointer-events: none;
+  animation: hcKudosFloatUp 0.75s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hc-credit-pill,
   .hc-credit-pill::after,
   .hc-credit-sparkle,
-  .hc-credit-card {
+  .hc-credit-card,
+  .hc-tagline-slide,
+  .hc-kudos-pop {
     animation: none !important;
   }
 }

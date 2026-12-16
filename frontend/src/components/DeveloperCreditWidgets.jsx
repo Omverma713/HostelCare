@@ -7,6 +7,12 @@ import './DeveloperCreditWidgets.css';
 export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-a4a098256/';
 export const ANTIGRAVITY_URL = 'https://antigravity.google';
 
+const ROTATING_TAGLINES = [
+  '✦ Crafted at ITER • Bhubaneswar',
+  '✦ Co-engineered with Antigravity',
+  '✦ Student Testing Portal • Live',
+];
+
 export function LinkedInGlyph({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -30,13 +36,10 @@ function getGlassPalette(isDark) {
       cardBorder: '1px solid rgba(255, 255, 255, 0.2)',
       cardShadow: '0 20px 48px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
       textPrimary: '#f5f5f7',
-      textMuted: '#94a3b8',
-      textWarmMuted: '#e2b8a8',
       headerLabel: '#e29578',
       closeBg: 'rgba(255, 255, 255, 0.08)',
       closeBorder: '1px solid rgba(255, 255, 255, 0.14)',
       closeColor: '#cbd5e1',
-      divider: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.18), transparent)',
       liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.22), rgba(37, 99, 235, 0.1))',
       liRowBorder: '1px solid rgba(59, 130, 246, 0.35)',
       liLabel: '#93c5fd',
@@ -44,46 +47,100 @@ function getGlassPalette(isDark) {
       agRowBorder: '1px solid rgba(245, 158, 11, 0.32)',
       agLabel: '#fcd34d',
       agArrow: '#fdba74',
+      subtlePillBg: 'rgba(255, 255, 255, 0.08)',
+      subtlePillBorder: '1px solid rgba(255, 255, 255, 0.14)',
     };
   }
   return {
-    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(246, 248, 252, 0.42) 55%, rgba(255, 245, 238, 0.48) 100%)',
-    cardBorder: '1px solid rgba(255, 255, 255, 0.86)',
-    cardShadow: '0 20px 44px rgba(28, 27, 26, 0.13), 0 0 0 1px rgba(189, 119, 98, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(189, 119, 98, 0.1)',
+    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 245, 240, 0.56) 55%, rgba(255, 246, 240, 0.62) 100%)',
+    cardBorder: '1px solid rgba(255, 255, 255, 0.88)',
+    cardShadow: '0 20px 44px rgba(28, 27, 26, 0.13), 0 0 0 1px rgba(189, 119, 98, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)',
     textPrimary: '#1C1B1A',
-    textMuted: '#5b564f',
-    textWarmMuted: '#7c5346',
     headerLabel: '#a45742',
-    closeBg: 'rgba(255, 255, 255, 0.65)',
+    closeBg: 'rgba(255, 255, 255, 0.72)',
     closeBorder: '1px solid rgba(28, 27, 26, 0.12)',
     closeColor: '#4b4640',
-    divider: 'linear-gradient(to bottom, transparent, rgba(28, 27, 26, 0.14), transparent)',
-    liRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(219, 234, 254, 0.42))',
+    liRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(219, 234, 254, 0.45))',
     liRowBorder: '1px solid rgba(147, 197, 253, 0.55)',
     liLabel: '#0a66c2',
-    agRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(254, 215, 170, 0.36))',
+    agRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(254, 215, 170, 0.38))',
     agRowBorder: '1px solid rgba(251, 146, 60, 0.38)',
     agLabel: '#a45742',
     agArrow: '#a45742',
+    subtlePillBg: 'rgba(255, 255, 255, 0.75)',
+    subtlePillBorder: '1px solid rgba(28, 27, 26, 0.12)',
   };
 }
 
 /**
- * Design 3: Floating Glass Credit Mini-Card (bottom-right corner on web).
- * Adapts cleanly to both Light (frosted cream glass) and Dark (frosted obsidian glass).
+ * Interactive Frosted Glass Credit Widget (bottom-right corner on web).
+ * Features: 3D magnetic tilt + cursor spotlight, hover-to-peek quick links,
+ * 1-click Copy LinkedIn + Kudos reaction, and rotating status tagline.
  */
 export function FloatingCreditCard() {
   const location = useLocation();
   const { theme } = useTheme();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+  const [taglineIdx, setTaglineIdx] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [kudosPopKey, setKudosPopKey] = useState(0);
+  const [kudosGiven, setKudosGiven] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('hc_kudos_given') === '1';
+    } catch {
+      return false;
+    }
+  });
   const cardRef = useRef(null);
 
   const handlePointerMove = (e) => {
     const el = e.currentTarget;
     const rect = el.getBoundingClientRect();
-    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const dx = ((x / rect.width) - 0.5) * 2;
+    const dy = ((y / rect.height) - 0.5) * 2;
+    el.style.setProperty('--mx', `${x}px`);
+    el.style.setProperty('--my', `${y}px`);
+    el.style.setProperty('--rx', `${(-dy * 4.5).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${(dx * 5.5).toFixed(2)}deg`);
   };
+
+  const handlePointerLeave = (e) => {
+    const el = e.currentTarget;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
+
+  const handleCopyLinkedIn = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(CREATOR_LINKEDIN_URL);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Fallback ignored if clipboard permission denied
+    }
+  };
+
+  const handleKudos = () => {
+    setKudosGiven(true);
+    setKudosPopKey((k) => k + 1);
+    try {
+      window.localStorage.setItem('hc_kudos_given', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (collapsed) return undefined;
+    const timer = setInterval(() => {
+      setTaglineIdx((prev) => (prev + 1) % ROTATING_TAGLINES.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [collapsed]);
 
   useEffect(() => {
     if (collapsed) return undefined;
@@ -111,11 +168,19 @@ export function FloatingCreditCard() {
 
   if (collapsed) {
     return (
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setCollapsed(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setCollapsed(false);
+          }
+        }}
         onMouseMove={handlePointerMove}
-        title="Click to view Om Verma & Antigravity links"
+        onMouseLeave={handlePointerLeave}
+        title="Click to expand Developer & AI Credits"
         className="hc-credit-pill"
         style={{
           position: 'fixed',
@@ -125,7 +190,7 @@ export function FloatingCreditCard() {
           display: 'inline-flex',
           alignItems: 'center',
           gap: '8px',
-          padding: '8px 15px',
+          padding: '8px 14px',
           borderRadius: '999px',
           border: isDark ? p.cardBorder : '1px solid rgba(189, 119, 98, 0.28)',
           background: isDark
@@ -144,8 +209,33 @@ export function FloatingCreditCard() {
       >
         <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
         <span>Om Verma × Antigravity</span>
+
+        {/* Feature 3: Hover-to-Peek quick links */}
+        <span className="hc-pill-quick-links" onClick={(e) => e.stopPropagation()}>
+          <a
+            href={CREATOR_LINKEDIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hc-pill-mini-btn"
+            title="Open Om Verma's LinkedIn"
+            style={{ background: '#0a66c2', color: '#ffffff' }}
+          >
+            <LinkedInGlyph size={11} />
+          </a>
+          <a
+            href={ANTIGRAVITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hc-pill-mini-btn"
+            title="Open Antigravity"
+            style={{ background: 'linear-gradient(135deg, #BD7762, #f59e0b)', color: '#ffffff' }}
+          >
+            <AntigravityGlyph size={11} />
+          </a>
+        </span>
+
         <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
-      </button>
+      </div>
     );
   }
 
@@ -154,13 +244,14 @@ export function FloatingCreditCard() {
       ref={cardRef}
       aria-label="Developer and AI Engineering Credits"
       onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
       className="hc-credit-card"
       style={{
         position: 'fixed',
         right: '20px',
         bottom: '26px',
         zIndex: 900,
-        width: '264px',
+        width: '274px',
         borderRadius: '20px',
         padding: '13px 14px',
         background: p.cardBg,
@@ -171,9 +262,13 @@ export function FloatingCreditCard() {
         color: p.textPrimary,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-        <span style={{ fontSize: '0.64rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: p.headerLabel }}>
-          ✦ Developer &amp; AI Credit
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
+        <span
+          key={taglineIdx}
+          className="hc-tagline-slide"
+          style={{ fontSize: '0.63rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: p.headerLabel }}
+        >
+          {ROTATING_TAGLINES[taglineIdx]}
         </span>
         <button
           type="button"
@@ -193,6 +288,7 @@ export function FloatingCreditCard() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
           ✕
@@ -200,47 +296,74 @@ export function FloatingCreditCard() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <a
-          href={CREATOR_LINKEDIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hc-credit-row"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 11px',
-            borderRadius: '12px',
-            background: p.liRowBg,
-            border: p.liRowBorder,
-            color: p.textPrimary,
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-            <span
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
-                background: '#0a66c2',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
-              }}
-            >
-              <LinkedInGlyph size={14} />
+        <div style={{ display: 'flex', alignItems: 'stretch', gap: '6px' }}>
+          <a
+            href={CREATOR_LINKEDIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hc-credit-row"
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: '12px',
+              background: p.liRowBg,
+              border: p.liRowBorder,
+              color: p.textPrimary,
+              textDecoration: 'none',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  background: '#0a66c2',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
+                }}
+              >
+                <LinkedInGlyph size={14} />
+              </span>
+              <span>
+                <span style={{ display: 'block', fontSize: '0.62rem', color: p.liLabel, fontWeight: 700, lineHeight: 1.15 }}>Creator</span>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
+              </span>
             </span>
-            <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: p.liLabel, fontWeight: 700, lineHeight: 1.15 }}>Creator</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
-            </span>
-          </span>
-          <span className="hc-credit-arrow" style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
-        </a>
+            <span className="hc-credit-arrow" style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
+          </a>
+
+          {/* Feature 4a: 1-Click Copy LinkedIn */}
+          <button
+            type="button"
+            onClick={handleCopyLinkedIn}
+            title={copied ? 'Copied LinkedIn URL!' : 'Copy LinkedIn URL'}
+            className="hc-copy-btn"
+            style={{
+              padding: '0 9px',
+              borderRadius: '12px',
+              background: copied ? 'rgba(16, 185, 129, 0.16)' : p.subtlePillBg,
+              border: copied ? '1px solid rgba(16, 185, 129, 0.4)' : p.subtlePillBorder,
+              color: copied ? '#059669' : p.textPrimary,
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {copied ? '✓' : '📋'}
+          </button>
+        </div>
 
         <a
           href={ANTIGRAVITY_URL}
@@ -283,6 +406,38 @@ export function FloatingCreditCard() {
           </span>
           <span className="hc-credit-arrow" style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
         </a>
+      </div>
+
+      {/* Feature 4b: Mini Kudos / Appreciation Button */}
+      <div style={{ position: 'relative', marginTop: '9px', display: 'flex', justifyContent: 'flex-end' }}>
+        {kudosPopKey > 0 && (
+          <span key={kudosPopKey} className="hc-kudos-pop">
+            +1 ✦ Thanks!
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={handleKudos}
+          className="hc-kudos-btn"
+          style={{
+            width: '100%',
+            padding: '6px 10px',
+            borderRadius: '10px',
+            background: kudosGiven ? 'rgba(189, 119, 98, 0.16)' : p.subtlePillBg,
+            border: kudosGiven ? '1px solid rgba(189, 119, 98, 0.4)' : p.subtlePillBorder,
+            color: kudosGiven ? p.headerLabel : p.textPrimary,
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+          }}
+        >
+          <span>{kudosGiven ? '❤️' : '👏'}</span>
+          <span>{kudosGiven ? 'Appreciated!' : 'Send Kudos'}</span>
+        </button>
       </div>
     </aside>
   );
