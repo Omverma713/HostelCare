@@ -1,9 +1,51 @@
-@keyframes hcOrbPulse {
+@property --hc-orb-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes hcOrbSpin {
+  0% {
+    --hc-orb-angle: 0deg;
+  }
+  100% {
+    --hc-orb-angle: 360deg;
+  }
+}
+
+/* Liquid polymorphic breathing shape on idle orb */
+@keyframes hcOrbMorph {
   0%, 100% {
+    border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%;
     transform: translateY(0px) scale(1);
   }
-  50% {
-    transform: translateY(-2.5px) scale(1.02);
+  33% {
+    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
+    transform: translateY(-3px) scale(1.02);
+  }
+  66% {
+    border-radius: 47% 53% 48% 52% / 53% 47% 52% 48%;
+    transform: translateY(-1.5px) scale(1.01);
+  }
+}
+
+@keyframes hcOrbRipple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes hcArcFlow {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -24;
   }
 }
 
@@ -12,14 +54,18 @@
     transform: rotate(0deg) scale(1);
   }
   50% {
-    transform: rotate(16deg) scale(1.16);
+    transform: rotate(20deg) scale(1.2);
   }
 }
 
-@keyframes hcBubblePop {
+@keyframes hcBubbleSpring {
   0% {
     opacity: 0;
-    transform: translate(18px, 18px) scale(0.65);
+    transform: translate(22px, 22px) scale(0.55);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-2px, -2px) scale(1.05);
   }
   100% {
     opacity: 1;
@@ -27,38 +73,26 @@
   }
 }
 
-@keyframes hcNotchDrop {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* ── 1. Radial Orbiting Orb Widget (Bottom-Right) ─────────────────────────── */
 .hc-orb-root {
   position: fixed;
   right: 24px;
   bottom: 26px;
   z-index: 920;
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
 }
 
 .hc-orb-arcs {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 170px;
-  height: 170px;
+  right: -8px;
+  bottom: -8px;
+  width: 185px;
+  height: 185px;
   pointer-events: none;
   opacity: 0;
-  transform: scale(0.85);
+  transform: scale(0.8);
   transform-origin: bottom right;
-  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .hc-orb-root.is-open .hc-orb-arcs {
@@ -66,124 +100,147 @@
   transform: scale(1);
 }
 
+.hc-orb-arc-path {
+  animation: hcArcFlow 1.8s linear infinite;
+}
+
+.hc-orb-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(189, 119, 98, 0.45);
+  pointer-events: none;
+  animation: hcOrbRipple 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.hc-orb-root.is-open .hc-orb-ripple {
+  animation: none;
+  opacity: 0;
+}
+
 .hc-orb-btn {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: hcOrbPulse 3.6s ease-in-out infinite;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  animation: hcOrbMorph 5.2s ease-in-out infinite;
+  transform: perspective(500px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.25s ease,
+    border-radius 0.35s ease;
+  will-change: transform, border-radius;
 }
 
 .hc-orb-btn::before {
   content: '';
   position: absolute;
   inset: 0;
-  padding: 1.6px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #BD7762 0%, #e0a96d 50%, #BD7762 100%);
+  padding: 1.8px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--hc-orb-angle),
+    #BD7762 0deg,
+    #e5a964 110deg,
+    #7094d8 220deg,
+    #BD7762 360deg
+  );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+  animation: hcOrbSpin 4.2s linear infinite;
+}
+
+.hc-orb-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    55px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(189, 119, 98, 0.24),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.hc-orb-btn:hover::after {
+  opacity: 1;
 }
 
 .hc-orb-btn:hover {
   animation-play-state: paused;
-  transform: scale(1.07);
+  border-radius: 50% !important;
+  transform: perspective(500px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.09);
 }
 
 .hc-orb-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.93);
+}
+
+.hc-orb-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hc-orb-root.is-open .hc-orb-icon-wrap {
+  transform: rotate(90deg);
 }
 
 .hc-orb-bubble {
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px 6px 6px;
-  border-radius: 999px;
-  text-decoration: none;
-  font-size: 0.74rem;
-  font-weight: 600;
-  white-space: nowrap;
-  animation: hcBubblePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
-}
-
-.hc-orb-bubble:hover {
-  transform: translateY(-2px) scale(1.04);
-  filter: brightness(1.03);
-}
-
-.hc-orb-bubble.pos-top {
-  right: 8px;
-  bottom: 74px;
-}
-
-.hc-orb-bubble.pos-left {
-  right: 76px;
-  bottom: 18px;
-  animation-delay: 0.04s;
-}
-
-/* ── 4. Top-Center Dynamic Notch / Credit Island ──────────────────────────── */
-.hc-notch-wrap {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 950;
-  max-width: calc(100vw - 24px);
-}
-
-.hc-notch-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 0.74rem;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
-}
-
-.hc-notch-pill:hover {
-  transform: translateY(1px) scale(1.02);
-}
-
-.hc-notch-card {
-  width: min(390px, calc(100vw - 24px));
-  border-radius: 20px;
-  padding: 13px 15px 14px;
-  animation: hcNotchDrop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hc-notch-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 9px 12px;
+  padding: 7px 14px 7px 7px;
   border-radius: 999px;
   text-decoration: none;
   font-size: 0.76rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+  animation: hcBubbleSpring 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, filter 0.2s ease;
 }
 
-.hc-notch-cta:hover {
-  transform: translateY(-1.5px);
-  filter: brightness(1.05);
+.hc-orb-bubble:hover {
+  transform: translateY(-3px) scale(1.05);
+  filter: brightness(1.03);
+}
+
+.hc-orb-bubble:active {
+  transform: scale(0.96);
+}
+
+.hc-orb-bubble .hc-bubble-arrow {
+  font-size: 0.72rem;
+  opacity: 0.6;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.hc-orb-bubble:hover .hc-bubble-arrow {
+  transform: translate(2px, -2px);
+  opacity: 1;
+}
+
+.hc-orb-bubble.pos-top {
+  right: 6px;
+  bottom: 78px;
+}
+
+.hc-orb-bubble.pos-left {
+  right: 78px;
+  bottom: 14px;
+  animation-delay: 0.05s;
 }
 
 .hc-sparkle-anim {
@@ -193,8 +250,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hc-orb-btn,
+  .hc-orb-btn::before,
+  .hc-orb-ripple,
+  .hc-orb-arc-path,
   .hc-orb-bubble,
-  .hc-notch-card,
   .hc-sparkle-anim {
     animation: none !important;
   }

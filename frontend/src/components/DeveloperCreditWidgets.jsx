@@ -27,34 +27,50 @@ function getSurfacePalette(isDark) {
   if (isDark) {
     return {
       glassBg: 'linear-gradient(145deg, rgba(26, 28, 36, 0.88) 0%, rgba(16, 18, 24, 0.92) 100%)',
-      glassBorder: '1px solid rgba(255, 255, 255, 0.16)',
-      glassShadow: '0 16px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
+      glassBorder: '1px solid rgba(255, 255, 255, 0.18)',
+      glassShadow: '0 16px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
       textPrimary: '#f5f5f7',
-      textMuted: '#a1a1aa',
-      closeBg: 'rgba(255, 255, 255, 0.08)',
-      closeColor: '#d4d4d8',
-      arcStroke: 'rgba(189, 119, 98, 0.35)',
+      arcStroke: 'rgba(189, 119, 98, 0.4)',
     };
   }
   return {
-    glassBg: 'linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 246, 240, 0.88) 100%)',
-    glassBorder: '1px solid rgba(189, 119, 98, 0.25)',
-    glassShadow: '0 14px 34px rgba(28, 27, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98)',
+    glassBg: 'linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 246, 240, 0.9) 100%)',
+    glassBorder: '1px solid rgba(189, 119, 98, 0.28)',
+    glassShadow: '0 14px 34px rgba(28, 27, 26, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)',
     textPrimary: '#1C1B1A',
-    textMuted: '#6b645c',
-    closeBg: 'rgba(28, 27, 26, 0.06)',
-    closeColor: '#4b4640',
-    arcStroke: 'rgba(189, 119, 98, 0.32)',
+    arcStroke: 'rgba(189, 119, 98, 0.38)',
   };
 }
 
 /**
- * Design 1: Radial Orbiting Orb Widget (Bottom-Right Corner).
- * Circular frosted glass orb ("OV ✦") that fans out LinkedIn & Antigravity bubbles along radial arcs.
+ * Interactive Polymorphic Radial Orbiting Orb Widget (Bottom-Right Corner).
+ * Liquid morphing glass orb ("OV ✦") with 3D magnetic tilt, pulse ripple,
+ * and flowing radial orbit arcs that fan out LinkedIn & Antigravity bubbles.
  */
-function RadialOrbitOrb({ palette }) {
+export function FloatingCreditCard() {
+  const location = useLocation();
+  const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const orbRef = useRef(null);
+
+  const handleOrbMove = (e) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const dx = ((x / rect.width) - 0.5) * 2;
+    const dy = ((y / rect.height) - 0.5) * 2;
+    el.style.setProperty('--mx', `${x}px`);
+    el.style.setProperty('--my', `${y}px`);
+    el.style.setProperty('--rx', `${(-dy * 9).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${(dx * 9).toFixed(2)}deg`);
+  };
+
+  const handleOrbLeave = (e) => {
+    const el = e.currentTarget;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -74,21 +90,28 @@ function RadialOrbitOrb({ palette }) {
     };
   }, [open]);
 
+  if (Capacitor.isNativePlatform()) return null;
+  if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
+
+  const palette = getSurfacePalette(theme === 'dark');
+
   return (
     <div ref={orbRef} className={`hc-orb-root ${open ? 'is-open' : ''}`}>
-      {/* Faint radial orbit arcs */}
-      <svg className="hc-orb-arcs" viewBox="0 0 170 170" fill="none" aria-hidden="true">
+      {/* Flowing dashed radial orbit arcs */}
+      <svg className="hc-orb-arcs" viewBox="0 0 185 185" fill="none" aria-hidden="true">
         <path
-          d="M 140 28 A 112 112 0 0 0 28 140"
+          className="hc-orb-arc-path"
+          d="M 152 30 A 122 122 0 0 0 30 152"
           stroke={palette.arcStroke}
-          strokeWidth="1.2"
+          strokeWidth="1.3"
           strokeDasharray="4 4"
         />
         <path
-          d="M 140 58 A 82 82 0 0 0 58 140"
+          className="hc-orb-arc-path"
+          d="M 152 62 A 90 90 0 0 0 62 152"
           stroke={palette.arcStroke}
-          strokeWidth="1"
-          strokeDasharray="3 4"
+          strokeWidth="1.1"
+          strokeDasharray="3 5"
         />
       </svg>
 
@@ -102,8 +125,8 @@ function RadialOrbitOrb({ palette }) {
             title="Om Verma on LinkedIn"
             style={{
               background: palette.glassBg,
-              backdropFilter: 'blur(20px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              backdropFilter: 'blur(22px) saturate(190%)',
+              WebkitBackdropFilter: 'blur(22px) saturate(190%)',
               border: palette.glassBorder,
               boxShadow: palette.glassShadow,
               color: palette.textPrimary,
@@ -111,19 +134,21 @@ function RadialOrbitOrb({ palette }) {
           >
             <span
               style={{
-                width: '24px',
-                height: '24px',
+                width: '25px',
+                height: '25px',
                 borderRadius: '50%',
-                background: '#0a66c2',
+                background: 'linear-gradient(135deg, #0a66c2 0%, #2563eb 100%)',
                 color: '#ffffff',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                boxShadow: '0 3px 10px rgba(10, 102, 194, 0.35)',
               }}
             >
               <LinkedInGlyph size={12} />
             </span>
             <span>Om Verma</span>
+            <span className="hc-bubble-arrow">↗</span>
           </a>
 
           <a
@@ -134,8 +159,8 @@ function RadialOrbitOrb({ palette }) {
             title="Built with Antigravity"
             style={{
               background: palette.glassBg,
-              backdropFilter: 'blur(20px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              backdropFilter: 'blur(22px) saturate(190%)',
+              WebkitBackdropFilter: 'blur(22px) saturate(190%)',
               border: palette.glassBorder,
               boxShadow: palette.glassShadow,
               color: palette.textPrimary,
@@ -143,190 +168,55 @@ function RadialOrbitOrb({ palette }) {
           >
             <span
               style={{
-                width: '24px',
-                height: '24px',
+                width: '25px',
+                height: '25px',
                 borderRadius: '50%',
                 background: 'linear-gradient(135deg, #BD7762 0%, #f59e0b 100%)',
                 color: '#ffffff',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                boxShadow: '0 3px 10px rgba(245, 158, 11, 0.32)',
               }}
             >
               <AntigravityGlyph size={12} />
             </span>
             <span>Antigravity</span>
+            <span className="hc-bubble-arrow">↗</span>
           </a>
         </>
       )}
 
+      <span className="hc-orb-ripple" aria-hidden="true" />
+
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
+        onMouseMove={handleOrbMove}
+        onMouseLeave={handleOrbLeave}
         aria-label="Toggle Creator and AI Credits Orb"
         aria-expanded={open}
         title="Om Verma × Antigravity"
         className="hc-orb-btn"
         style={{
           background: palette.glassBg,
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+          backdropFilter: 'blur(24px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(190%)',
           boxShadow: palette.glassShadow,
           color: palette.textPrimary,
         }}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 800, fontSize: '0.78rem', letterSpacing: '-0.02em' }}>
-          <span>OV</span>
-          <span className="hc-sparkle-anim" style={{ color: '#BD7762', fontSize: '0.72rem' }}>✦</span>
+        <span className="hc-orb-icon-wrap" style={{ fontWeight: 800, fontSize: '0.8rem', letterSpacing: '-0.02em' }}>
+          {open ? (
+            <span style={{ fontSize: '0.92rem', lineHeight: 1 }}>✕</span>
+          ) : (
+            <>
+              <span>OV</span>
+              <span className="hc-sparkle-anim" style={{ color: '#BD7762', fontSize: '0.74rem' }}>✦</span>
+            </>
+          )}
         </span>
       </button>
     </div>
-  );
-}
-
-/**
- * Design 4: Top-Center Dynamic Notch / Credit Island.
- * Compact centered notch that expands downward into a frosted drop-card with LinkedIn & Antigravity CTAs.
- */
-function DynamicTopNotch({ palette }) {
-  const [expanded, setExpanded] = useState(false);
-  const notchRef = useRef(null);
-
-  useEffect(() => {
-    if (!expanded) return undefined;
-    const onDown = (e) => {
-      if (notchRef.current && !notchRef.current.contains(e.target)) {
-        setExpanded(false);
-      }
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') setExpanded(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [expanded]);
-
-  return (
-    <div ref={notchRef} className="hc-notch-wrap">
-      {!expanded ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="hc-notch-pill"
-          title="Click to view creator & AI links"
-          style={{
-            background: palette.glassBg,
-            backdropFilter: 'blur(22px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-            border: palette.glassBorder,
-            boxShadow: palette.glassShadow,
-            color: palette.textPrimary,
-          }}
-        >
-          <span className="hc-sparkle-anim" style={{ color: '#BD7762' }}>
-            <AntigravityGlyph size={12} />
-          </span>
-          <span>Crafted by Om Verma • Antigravity</span>
-          <span style={{ fontSize: '0.68rem', color: palette.textMuted }}>▾</span>
-        </button>
-      ) : (
-        <div
-          className="hc-notch-card"
-          style={{
-            background: palette.glassBg,
-            backdropFilter: 'blur(26px) saturate(190%)',
-            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-            border: palette.glassBorder,
-            boxShadow: palette.glassShadow,
-            color: palette.textPrimary,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '11px', gap: '8px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700 }}>
-              <span className="hc-sparkle-anim" style={{ color: '#BD7762' }}>
-                <AntigravityGlyph size={12} />
-              </span>
-              <span>Crafted by Om Verma • Antigravity</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setExpanded(false)}
-              aria-label="Collapse credit island"
-              style={{
-                width: '22px',
-                height: '22px',
-                borderRadius: '50%',
-                border: 'none',
-                background: palette.closeBg,
-                color: palette.closeColor,
-                fontSize: '11px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              ✕
-            </button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
-            <a
-              href={CREATOR_LINKEDIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hc-notch-cta"
-              style={{
-                background: 'linear-gradient(135deg, #0a66c2 0%, #1d4ed8 100%)',
-                color: '#ffffff',
-                boxShadow: '0 6px 16px rgba(10, 102, 194, 0.28)',
-              }}
-            >
-              <LinkedInGlyph size={13} />
-              <span>Connect on LinkedIn ↗</span>
-            </a>
-
-            <a
-              href={ANTIGRAVITY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hc-notch-cta"
-              style={{
-                background: 'linear-gradient(135deg, #BD7762 0%, #c96d51 100%)',
-                color: '#ffffff',
-                boxShadow: '0 6px 16px rgba(189, 119, 98, 0.28)',
-              }}
-            >
-              <AntigravityGlyph size={13} />
-              <span>Built with Antigravity ↗</span>
-            </a>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Renders both Design 1 (Radial Orbiting Orb) and Design 4 (Top-Center Dynamic Notch) on web.
- */
-export function FloatingCreditCard() {
-  const location = useLocation();
-  const { theme } = useTheme();
-
-  if (Capacitor.isNativePlatform()) return null;
-  if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
-
-  const palette = getSurfacePalette(theme === 'dark');
-
-  return (
-    <>
-      <DynamicTopNotch palette={palette} />
-      <RadialOrbitOrb palette={palette} />
-    </>
   );
 }
