@@ -192,19 +192,19 @@ export function FloatingCreditCard() {
           gap: '8px',
           padding: '6px 13px 6px 7px',
           borderRadius: '999px',
-          border: isDark ? p.cardBorder : '1px solid rgba(28, 27, 26, 0.14)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
           background: isDark
             ? p.cardBg
-            : 'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(252, 250, 246, 0.95) 100%)',
-          backdropFilter: 'blur(24px) saturate(200%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(200%)',
-          color: p.textPrimary,
+            : 'linear-gradient(135deg, rgba(28, 27, 26, 0.94) 0%, rgba(18, 17, 16, 0.96) 100%)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+          color: '#FAF7F2',
           fontSize: '0.75rem',
           fontWeight: 600,
           cursor: 'pointer',
           boxShadow: isDark
             ? p.cardShadow
-            : '0 14px 32px rgba(28, 27, 26, 0.14), 0 4px 10px rgba(28, 27, 26, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 1)',
+            : '0 14px 34px rgba(28, 27, 26, 0.26), 0 4px 12px rgba(28, 27, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
         }}
       >
         <span
