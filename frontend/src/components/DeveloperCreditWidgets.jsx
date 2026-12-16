@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '../hooks/ThemeContext';
@@ -76,38 +76,70 @@ export function FloatingCreditCard() {
   const location = useLocation();
   const { theme } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
+  const cardRef = useRef(null);
+
+  const handlePointerMove = (e) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  useEffect(() => {
+    if (collapsed) return undefined;
+    const onPointerDown = (e) => {
+      if (cardRef.current && !cardRef.current.contains(e.target)) {
+        setCollapsed(true);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setCollapsed(true);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [collapsed]);
 
   if (Capacitor.isNativePlatform()) return null;
   if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
 
-  const p = getGlassPalette(theme === 'dark');
+  const isDark = theme === 'dark';
+  const p = getGlassPalette(isDark);
 
   if (collapsed) {
     return (
       <button
         type="button"
         onClick={() => setCollapsed(false)}
-        title="Show Developer & AI Credits"
+        onMouseMove={handlePointerMove}
+        title="Click to view Om Verma & Antigravity links"
         className="hc-credit-pill"
         style={{
           position: 'fixed',
-          right: '18px',
-          bottom: '18px',
+          right: '20px',
+          bottom: '26px',
           zIndex: 900,
           display: 'inline-flex',
           alignItems: 'center',
           gap: '8px',
-          padding: '8px 14px',
+          padding: '8px 15px',
           borderRadius: '999px',
-          border: p.cardBorder,
-          background: p.cardBg,
+          border: isDark ? p.cardBorder : '1px solid rgba(189, 119, 98, 0.28)',
+          background: isDark
+            ? p.cardBg
+            : 'linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(250, 246, 240, 0.82) 100%)',
           backdropFilter: 'blur(24px) saturate(200%)',
           WebkitBackdropFilter: 'blur(24px) saturate(200%)',
           color: p.textPrimary,
-          fontSize: '0.74rem',
+          fontSize: '0.75rem',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: p.cardShadow,
+          boxShadow: isDark
+            ? p.cardShadow
+            : '0 10px 26px rgba(28, 27, 26, 0.1), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)',
         }}
       >
         <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
@@ -119,12 +151,14 @@ export function FloatingCreditCard() {
 
   return (
     <aside
+      ref={cardRef}
       aria-label="Developer and AI Engineering Credits"
+      onMouseMove={handlePointerMove}
       className="hc-credit-card"
       style={{
         position: 'fixed',
-        right: '18px',
-        bottom: '18px',
+        right: '20px',
+        bottom: '26px',
         zIndex: 900,
         width: '264px',
         borderRadius: '20px',
