@@ -190,12 +190,12 @@ export function FloatingCreditCard() {
           display: 'inline-flex',
           alignItems: 'center',
           gap: '8px',
-          padding: '8px 14px',
+          padding: '6px 13px 6px 7px',
           borderRadius: '999px',
-          border: isDark ? p.cardBorder : '1px solid rgba(189, 119, 98, 0.28)',
+          border: isDark ? p.cardBorder : '1px solid rgba(28, 27, 26, 0.14)',
           background: isDark
             ? p.cardBg
-            : 'linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(250, 246, 240, 0.82) 100%)',
+            : 'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(252, 250, 246, 0.95) 100%)',
           backdropFilter: 'blur(24px) saturate(200%)',
           WebkitBackdropFilter: 'blur(24px) saturate(200%)',
           color: p.textPrimary,
@@ -204,11 +204,33 @@ export function FloatingCreditCard() {
           cursor: 'pointer',
           boxShadow: isDark
             ? p.cardShadow
-            : '0 10px 26px rgba(28, 27, 26, 0.1), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)',
+            : '0 14px 32px rgba(28, 27, 26, 0.14), 0 4px 10px rgba(28, 27, 26, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 1)',
         }}
       >
-        <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
-        <span>Om Verma × Antigravity</span>
+        <span
+          style={{
+            width: '22px',
+            height: '22px',
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, #0a66c2 0%, #2563eb 100%)',
+            color: '#ffffff',
+            fontSize: '0.6rem',
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            boxShadow: '0 2px 8px rgba(10, 102, 194, 0.35)',
+          }}
+        >
+          OV
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span>Om Verma</span>
+          <span style={{ opacity: 0.45 }}>×</span>
+          <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
+          <span>Antigravity</span>
+        </span>
 
         {/* Feature 3: Hover-to-Peek quick links */}
         <span className="hc-pill-quick-links" onClick={(e) => e.stopPropagation()}>
