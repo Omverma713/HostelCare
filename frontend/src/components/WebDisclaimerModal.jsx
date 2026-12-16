@@ -1,18 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
-import {
-  ANTIGRAVITY_URL,
-  AntigravityGlyph,
-  CREATOR_LINKEDIN_URL,
-  LinkedInGlyph,
-} from './DeveloperCreditWidgets';
 import './DeveloperCreditWidgets.css';
 
 const SESSION_KEY = 'hc_web_disclaimer_dismissed';
 
 /**
- * Design 6: Editorial Warm Linen Signature Card + Unofficial ITER/SOA Disclaimer Modal.
+ * Editorial Warm Linen Unofficial ITER/SOA Disclaimer Modal.
  * Shown on website visits (both logged-out and already logged-in sessions).
  */
 export default function WebDisclaimerModal() {
@@ -71,7 +65,7 @@ export default function WebDisclaimerModal() {
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '470px',
+          maxWidth: '450px',
           borderRadius: '24px',
           overflowX: 'hidden',
           background: 'linear-gradient(180deg, #FDFBF7 0%, #F7F2EA 100%)',
@@ -89,32 +83,6 @@ export default function WebDisclaimerModal() {
         />
 
         <div className="hc-disclaimer-body">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close notice"
-            title="Close"
-            style={{
-              position: 'absolute',
-              top: '16px',
-              right: '16px',
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              border: '1px solid rgba(28, 27, 26, 0.14)',
-              background: 'rgba(28, 27, 26, 0.05)',
-              color: '#1C1B1A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '15px',
-              lineHeight: 1,
-              cursor: 'pointer',
-            }}
-          >
-            ✕
-          </button>
-
           <div
             style={{
               display: 'inline-flex',
@@ -124,7 +92,7 @@ export default function WebDisclaimerModal() {
               borderRadius: '999px',
               fontSize: '0.68rem',
               fontWeight: 700,
-              letterSpacing: '0.08em',
+              letterSpacing: '0.07em',
               textTransform: 'uppercase',
               background: 'rgba(88, 115, 96, 0.12)',
               color: '#46614e',
@@ -140,9 +108,8 @@ export default function WebDisclaimerModal() {
             id="web-disclaimer-title"
             style={{
               margin: '0 0 10px',
-              paddingRight: '28px',
               fontFamily: "'Playfair Display', Georgia, serif",
-              fontSize: '1.52rem',
+              fontSize: '1.48rem',
               fontWeight: 700,
               lineHeight: 1.22,
               letterSpacing: '-0.01em',
@@ -154,8 +121,8 @@ export default function WebDisclaimerModal() {
 
           <p
             style={{
-              margin: '0 0 18px',
-              fontSize: '0.91rem',
+              margin: '0 0 20px',
+              fontSize: '0.92rem',
               lineHeight: 1.62,
               color: '#524c45',
             }}
@@ -163,75 +130,17 @@ export default function WebDisclaimerModal() {
             This website is <strong style={{ color: '#1C1B1A' }}>not an official website of ITER or SOA University</strong>. It is an independent personal project built by a student from ITER strictly for testing and development.
           </p>
 
-          <div
-            style={{
-              height: '1px',
-              background: 'linear-gradient(90deg, rgba(189, 119, 98, 0.25), rgba(88, 115, 96, 0.2), transparent)',
-              marginBottom: '16px',
-            }}
-          />
-
-          <div className="hc-disclaimer-actions">
-            <a
-              href={CREATOR_LINKEDIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '7px',
-                padding: '10px 12px',
-                borderRadius: '999px',
-                background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-                color: '#ffffff',
-                textDecoration: 'none',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                boxShadow: '0 6px 16px rgba(15, 23, 42, 0.22)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <LinkedInGlyph size={14} />
-              <span>Om Verma on LinkedIn ↗</span>
-            </a>
-
-            <a
-              href={ANTIGRAVITY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '7px',
-                padding: '10px 12px',
-                borderRadius: '999px',
-                background: 'linear-gradient(135deg, #BD7762 0%, #a85e49 100%)',
-                color: '#ffffff',
-                textDecoration: 'none',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                boxShadow: '0 6px 16px rgba(189, 119, 98, 0.3)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <AntigravityGlyph size={14} />
-              <span>Built with Antigravity ↗</span>
-            </a>
-          </div>
-
           <button
             type="button"
             onClick={handleClose}
             style={{
               width: '100%',
-              padding: '11px 16px',
+              padding: '12px 16px',
               borderRadius: '13px',
               border: '1px solid rgba(28, 27, 26, 0.12)',
               background: '#1C1B1A',
               color: '#FAF7F2',
-              fontSize: '0.9rem',
+              fontSize: '0.92rem',
               fontWeight: 600,
               cursor: 'pointer',
               boxShadow: '0 6px 16px rgba(28, 27, 26, 0.16)',
