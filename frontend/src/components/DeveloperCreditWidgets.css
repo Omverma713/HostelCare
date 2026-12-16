@@ -1,244 +1,201 @@
-@keyframes hcCreditFloat {
+@keyframes hcOrbPulse {
   0%, 100% {
-    transform: perspective(650px) translateY(0px) rotateX(0deg) rotateY(0deg);
+    transform: translateY(0px) scale(1);
   }
   50% {
-    transform: perspective(650px) translateY(-3px) rotateX(0deg) rotateY(0deg);
+    transform: translateY(-2.5px) scale(1.02);
   }
 }
 
-@keyframes hcCreditSheen {
-  0% {
-    transform: translateX(-140%) skewX(-20deg);
-  }
-  42%, 100% {
-    transform: translateX(250%) skewX(-20deg);
-  }
-}
-
-@keyframes hcCreditSparkleSpin {
+@keyframes hcSparkleGentle {
   0%, 100% {
     transform: rotate(0deg) scale(1);
   }
   50% {
-    transform: rotate(22deg) scale(1.18);
+    transform: rotate(16deg) scale(1.16);
   }
 }
 
-@keyframes hcCreditPopIn {
+@keyframes hcBubblePop {
   0% {
     opacity: 0;
-    transform: perspective(700px) translateY(12px) scale(0.94);
+    transform: translate(18px, 18px) scale(0.65);
   }
   100% {
     opacity: 1;
-    transform: perspective(700px) translateY(0) scale(1);
+    transform: translate(0, 0) scale(1);
   }
 }
 
-@keyframes hcTaglineSlide {
+@keyframes hcNotchDrop {
   0% {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(-8px) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes hcKudosFloatUp {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-18px) scale(1.2);
-  }
+/* ── 1. Radial Orbiting Orb Widget (Bottom-Right) ─────────────────────────── */
+.hc-orb-root {
+  position: fixed;
+  right: 24px;
+  bottom: 26px;
+  z-index: 920;
+  width: 54px;
+  height: 54px;
 }
 
-.hc-credit-pill {
+.hc-orb-arcs {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 170px;
+  height: 170px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.85);
+  transform-origin: bottom right;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hc-orb-root.is-open .hc-orb-arcs {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hc-orb-btn {
   position: relative;
-  overflow: hidden;
-  animation: hcCreditFloat 3.8s ease-in-out infinite;
-  transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease,
-    border-color 0.28s ease;
-  will-change: transform;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: hcOrbPulse 3.6s ease-in-out infinite;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-/* Cursor-tracking warm spotlight inside frosted glass */
-.hc-credit-pill::before,
-.hc-credit-card::before {
+.hc-orb-btn::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    120px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(189, 119, 98, 0.22),
-    rgba(245, 158, 11, 0.08) 45%,
-    transparent 75%
-  );
-  opacity: 0;
+  padding: 1.6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #BD7762 0%, #e0a96d 50%, #BD7762 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
   pointer-events: none;
-  transition: opacity 0.25s ease;
 }
 
-.hc-credit-pill:hover::before,
-.hc-credit-card:hover::before {
-  opacity: 1;
+.hc-orb-btn:hover {
+  animation-play-state: paused;
+  transform: scale(1.07);
 }
 
-.hc-credit-pill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 42%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  pointer-events: none;
-  animation: hcCreditSheen 4.4s ease-in-out infinite;
-}
-
-.hc-credit-pill:hover {
-  animation: none;
-  transform: perspective(650px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.035);
-  border-color: rgba(189, 119, 98, 0.52) !important;
-  box-shadow:
-    0 16px 34px rgba(189, 119, 98, 0.22),
-    0 6px 14px rgba(28, 27, 26, 0.08),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1) !important;
-}
-
-/* Feature 3: Hover-to-Peek Quick Links inside Pill */
-.hc-pill-quick-links {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  transform: translateX(-4px);
-  transition: max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.25s ease;
-}
-
-.hc-credit-pill:hover .hc-pill-quick-links,
-.hc-credit-pill:focus-within .hc-pill-quick-links {
-  max-width: 72px;
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.hc-pill-mini-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  text-decoration: none;
-  transition: transform 0.18s ease, filter 0.18s ease;
-}
-
-.hc-pill-mini-btn:hover {
-  transform: scale(1.14);
-  filter: brightness(1.08);
-}
-
-.hc-credit-sparkle {
-  display: inline-flex;
-  animation: hcCreditSparkleSpin 3.2s ease-in-out infinite;
-}
-
-.hc-credit-pill:hover .hc-credit-sparkle {
-  transform: rotate(45deg) scale(1.22);
-}
-
-.hc-credit-chevron {
-  display: inline-flex;
-  opacity: 0.65;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, color 0.22s ease;
-}
-
-.hc-credit-pill:hover .hc-credit-chevron {
-  transform: translateY(-2.5px);
-  opacity: 1;
-  color: #BD7762;
-}
-
-/* Feature 1: 3D Magnetic Tilt on Expanded Card */
-.hc-credit-card {
-  animation: hcCreditPopIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
-  will-change: transform;
-}
-
-.hc-tagline-slide {
-  display: inline-block;
-  animation: hcTaglineSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hc-credit-row {
-  position: relative;
-  transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.22s ease,
-    border-color 0.22s ease,
-    filter 0.22s ease;
-}
-
-.hc-credit-row:hover {
-  transform: translateY(-2px) scale(1.015);
-  box-shadow: 0 8px 20px rgba(28, 27, 26, 0.09);
-  filter: brightness(1.02);
-}
-
-.hc-credit-row .hc-credit-arrow {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hc-credit-row:hover .hc-credit-arrow {
-  transform: translate(2.5px, -2.5px);
-}
-
-.hc-copy-btn,
-.hc-kudos-btn {
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.hc-copy-btn:hover,
-.hc-kudos-btn:hover {
-  transform: translateY(-1px);
-}
-
-.hc-copy-btn:active,
-.hc-kudos-btn:active {
+.hc-orb-btn:active {
   transform: scale(0.95);
 }
 
-.hc-kudos-pop {
+.hc-orb-bubble {
   position: absolute;
-  top: -12px;
-  right: 12px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #BD7762;
-  pointer-events: none;
-  animation: hcKudosFloatUp 0.75s ease-out forwards;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: hcBubblePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.hc-orb-bubble:hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.03);
+}
+
+.hc-orb-bubble.pos-top {
+  right: 8px;
+  bottom: 74px;
+}
+
+.hc-orb-bubble.pos-left {
+  right: 76px;
+  bottom: 18px;
+  animation-delay: 0.04s;
+}
+
+/* ── 4. Top-Center Dynamic Notch / Credit Island ──────────────────────────── */
+.hc-notch-wrap {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  max-width: calc(100vw - 24px);
+}
+
+.hc-notch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.hc-notch-pill:hover {
+  transform: translateY(1px) scale(1.02);
+}
+
+.hc-notch-card {
+  width: min(390px, calc(100vw - 24px));
+  border-radius: 20px;
+  padding: 13px 15px 14px;
+  animation: hcNotchDrop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hc-notch-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+}
+
+.hc-notch-cta:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.05);
+}
+
+.hc-sparkle-anim {
+  display: inline-flex;
+  animation: hcSparkleGentle 3.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-credit-pill,
-  .hc-credit-pill::after,
-  .hc-credit-sparkle,
-  .hc-credit-card,
-  .hc-tagline-slide,
-  .hc-kudos-pop {
+  .hc-orb-btn,
+  .hc-orb-bubble,
+  .hc-notch-card,
+  .hc-sparkle-anim {
     animation: none !important;
   }
 }

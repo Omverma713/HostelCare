@@ -7,12 +7,6 @@ import './DeveloperCreditWidgets.css';
 export const CREATOR_LINKEDIN_URL = 'https://www.linkedin.com/in/om-verma-a4a098256/';
 export const ANTIGRAVITY_URL = 'https://antigravity.google';
 
-const ROTATING_TAGLINES = [
-  '✦ Crafted at ITER • Bhubaneswar',
-  '✦ Co-engineered with Antigravity',
-  '✦ Student Testing Portal • Live',
-];
-
 export function LinkedInGlyph({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -29,438 +23,310 @@ export function AntigravityGlyph({ size = 14 }) {
   );
 }
 
-function getGlassPalette(isDark) {
+function getSurfacePalette(isDark) {
   if (isDark) {
     return {
-      cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(189, 119, 98, 0.12) 100%), rgba(18, 20, 28, 0.56)',
-      cardBorder: '1px solid rgba(255, 255, 255, 0.2)',
-      cardShadow: '0 20px 48px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+      glassBg: 'linear-gradient(145deg, rgba(26, 28, 36, 0.88) 0%, rgba(16, 18, 24, 0.92) 100%)',
+      glassBorder: '1px solid rgba(255, 255, 255, 0.16)',
+      glassShadow: '0 16px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
       textPrimary: '#f5f5f7',
-      headerLabel: '#e29578',
+      textMuted: '#a1a1aa',
       closeBg: 'rgba(255, 255, 255, 0.08)',
-      closeBorder: '1px solid rgba(255, 255, 255, 0.14)',
-      closeColor: '#cbd5e1',
-      liRowBg: 'linear-gradient(135deg, rgba(10, 102, 194, 0.22), rgba(37, 99, 235, 0.1))',
-      liRowBorder: '1px solid rgba(59, 130, 246, 0.35)',
-      liLabel: '#93c5fd',
-      agRowBg: 'linear-gradient(135deg, rgba(189, 119, 98, 0.22), rgba(245, 158, 11, 0.1))',
-      agRowBorder: '1px solid rgba(245, 158, 11, 0.32)',
-      agLabel: '#fcd34d',
-      agArrow: '#fdba74',
-      subtlePillBg: 'rgba(255, 255, 255, 0.08)',
-      subtlePillBorder: '1px solid rgba(255, 255, 255, 0.14)',
+      closeColor: '#d4d4d8',
+      arcStroke: 'rgba(189, 119, 98, 0.35)',
     };
   }
   return {
-    cardBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 245, 240, 0.56) 55%, rgba(255, 246, 240, 0.62) 100%)',
-    cardBorder: '1px solid rgba(255, 255, 255, 0.88)',
-    cardShadow: '0 20px 44px rgba(28, 27, 26, 0.13), 0 0 0 1px rgba(189, 119, 98, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)',
+    glassBg: 'linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 246, 240, 0.88) 100%)',
+    glassBorder: '1px solid rgba(189, 119, 98, 0.25)',
+    glassShadow: '0 14px 34px rgba(28, 27, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98)',
     textPrimary: '#1C1B1A',
-    headerLabel: '#a45742',
-    closeBg: 'rgba(255, 255, 255, 0.72)',
-    closeBorder: '1px solid rgba(28, 27, 26, 0.12)',
+    textMuted: '#6b645c',
+    closeBg: 'rgba(28, 27, 26, 0.06)',
     closeColor: '#4b4640',
-    liRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(219, 234, 254, 0.45))',
-    liRowBorder: '1px solid rgba(147, 197, 253, 0.55)',
-    liLabel: '#0a66c2',
-    agRowBg: 'linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(254, 215, 170, 0.38))',
-    agRowBorder: '1px solid rgba(251, 146, 60, 0.38)',
-    agLabel: '#a45742',
-    agArrow: '#a45742',
-    subtlePillBg: 'rgba(255, 255, 255, 0.75)',
-    subtlePillBorder: '1px solid rgba(28, 27, 26, 0.12)',
+    arcStroke: 'rgba(189, 119, 98, 0.32)',
   };
 }
 
 /**
- * Interactive Frosted Glass Credit Widget (bottom-right corner on web).
- * Features: 3D magnetic tilt + cursor spotlight, hover-to-peek quick links,
- * 1-click Copy LinkedIn + Kudos reaction, and rotating status tagline.
+ * Design 1: Radial Orbiting Orb Widget (Bottom-Right Corner).
+ * Circular frosted glass orb ("OV ✦") that fans out LinkedIn & Antigravity bubbles along radial arcs.
  */
-export function FloatingCreditCard() {
-  const location = useLocation();
-  const { theme } = useTheme();
-  const [collapsed, setCollapsed] = useState(true);
-  const [taglineIdx, setTaglineIdx] = useState(0);
-  const [copied, setCopied] = useState(false);
-  const [kudosPopKey, setKudosPopKey] = useState(0);
-  const [kudosGiven, setKudosGiven] = useState(() => {
-    try {
-      return typeof window !== 'undefined' && window.localStorage.getItem('hc_kudos_given') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const cardRef = useRef(null);
-
-  const handlePointerMove = (e) => {
-    const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const dx = ((x / rect.width) - 0.5) * 2;
-    const dy = ((y / rect.height) - 0.5) * 2;
-    el.style.setProperty('--mx', `${x}px`);
-    el.style.setProperty('--my', `${y}px`);
-    el.style.setProperty('--rx', `${(-dy * 4.5).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${(dx * 5.5).toFixed(2)}deg`);
-  };
-
-  const handlePointerLeave = (e) => {
-    const el = e.currentTarget;
-    el.style.setProperty('--rx', '0deg');
-    el.style.setProperty('--ry', '0deg');
-  };
-
-  const handleCopyLinkedIn = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(CREATOR_LINKEDIN_URL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Fallback ignored if clipboard permission denied
-    }
-  };
-
-  const handleKudos = () => {
-    setKudosGiven(true);
-    setKudosPopKey((k) => k + 1);
-    try {
-      window.localStorage.setItem('hc_kudos_given', '1');
-    } catch {
-      // Ignore storage errors
-    }
-  };
+function RadialOrbitOrb({ palette }) {
+  const [open, setOpen] = useState(false);
+  const orbRef = useRef(null);
 
   useEffect(() => {
-    if (collapsed) return undefined;
-    const timer = setInterval(() => {
-      setTaglineIdx((prev) => (prev + 1) % ROTATING_TAGLINES.length);
-    }, 3200);
-    return () => clearInterval(timer);
-  }, [collapsed]);
-
-  useEffect(() => {
-    if (collapsed) return undefined;
-    const onPointerDown = (e) => {
-      if (cardRef.current && !cardRef.current.contains(e.target)) {
-        setCollapsed(true);
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (orbRef.current && !orbRef.current.contains(e.target)) {
+        setOpen(false);
       }
     };
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setCollapsed(true);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
     };
-  }, [collapsed]);
+  }, [open]);
 
-  if (Capacitor.isNativePlatform()) return null;
-  if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
+  return (
+    <div ref={orbRef} className={`hc-orb-root ${open ? 'is-open' : ''}`}>
+      {/* Faint radial orbit arcs */}
+      <svg className="hc-orb-arcs" viewBox="0 0 170 170" fill="none" aria-hidden="true">
+        <path
+          d="M 140 28 A 112 112 0 0 0 28 140"
+          stroke={palette.arcStroke}
+          strokeWidth="1.2"
+          strokeDasharray="4 4"
+        />
+        <path
+          d="M 140 58 A 82 82 0 0 0 58 140"
+          stroke={palette.arcStroke}
+          strokeWidth="1"
+          strokeDasharray="3 4"
+        />
+      </svg>
 
-  const isDark = theme === 'dark';
-  const p = getGlassPalette(isDark);
-
-  if (collapsed) {
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => setCollapsed(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setCollapsed(false);
-          }
-        }}
-        onMouseMove={handlePointerMove}
-        onMouseLeave={handlePointerLeave}
-        title="Click to expand Developer & AI Credits"
-        className="hc-credit-pill"
-        style={{
-          position: 'fixed',
-          right: '20px',
-          bottom: '26px',
-          zIndex: 900,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '6px 13px 6px 7px',
-          borderRadius: '999px',
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-          background: isDark
-            ? p.cardBg
-            : 'linear-gradient(135deg, rgba(28, 27, 26, 0.94) 0%, rgba(18, 17, 16, 0.96) 100%)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          color: '#FAF7F2',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          cursor: 'pointer',
-          boxShadow: isDark
-            ? p.cardShadow
-            : '0 14px 34px rgba(28, 27, 26, 0.26), 0 4px 12px rgba(28, 27, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
-        }}
-      >
-        <span
-          style={{
-            width: '22px',
-            height: '22px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #0a66c2 0%, #2563eb 100%)',
-            color: '#ffffff',
-            fontSize: '0.6rem',
-            fontWeight: 800,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            boxShadow: '0 2px 8px rgba(10, 102, 194, 0.35)',
-          }}
-        >
-          OV
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-          <span>Om Verma</span>
-          <span style={{ opacity: 0.45 }}>×</span>
-          <span className="hc-credit-sparkle" style={{ color: '#d97757' }}><AntigravityGlyph size={12} /></span>
-          <span>Antigravity</span>
-        </span>
-
-        {/* Feature 3: Hover-to-Peek quick links */}
-        <span className="hc-pill-quick-links" onClick={(e) => e.stopPropagation()}>
+      {open && (
+        <>
           <a
             href={CREATOR_LINKEDIN_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hc-pill-mini-btn"
-            title="Open Om Verma's LinkedIn"
-            style={{ background: '#0a66c2', color: '#ffffff' }}
+            className="hc-orb-bubble pos-top"
+            title="Om Verma on LinkedIn"
+            style={{
+              background: palette.glassBg,
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              border: palette.glassBorder,
+              boxShadow: palette.glassShadow,
+              color: palette.textPrimary,
+            }}
           >
-            <LinkedInGlyph size={11} />
+            <span
+              style={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                background: '#0a66c2',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <LinkedInGlyph size={12} />
+            </span>
+            <span>Om Verma</span>
           </a>
+
           <a
             href={ANTIGRAVITY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hc-pill-mini-btn"
-            title="Open Antigravity"
-            style={{ background: 'linear-gradient(135deg, #BD7762, #f59e0b)', color: '#ffffff' }}
-          >
-            <AntigravityGlyph size={11} />
-          </a>
-        </span>
-
-        <span className="hc-credit-chevron" style={{ fontSize: '0.68rem' }}>▴</span>
-      </div>
-    );
-  }
-
-  return (
-    <aside
-      ref={cardRef}
-      aria-label="Developer and AI Engineering Credits"
-      onMouseMove={handlePointerMove}
-      onMouseLeave={handlePointerLeave}
-      className="hc-credit-card"
-      style={{
-        position: 'fixed',
-        right: '20px',
-        bottom: '26px',
-        zIndex: 900,
-        width: '274px',
-        borderRadius: '20px',
-        padding: '13px 14px',
-        background: p.cardBg,
-        backdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
-        WebkitBackdropFilter: 'blur(28px) saturate(200%) brightness(1.04)',
-        border: p.cardBorder,
-        boxShadow: p.cardShadow,
-        color: p.textPrimary,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
-        <span
-          key={taglineIdx}
-          className="hc-tagline-slide"
-          style={{ fontSize: '0.63rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: p.headerLabel }}
-        >
-          {ROTATING_TAGLINES[taglineIdx]}
-        </span>
-        <button
-          type="button"
-          onClick={() => setCollapsed(true)}
-          aria-label="Minimize credit card"
-          title="Minimize"
-          style={{
-            width: '22px',
-            height: '22px',
-            borderRadius: '50%',
-            border: p.closeBorder,
-            background: p.closeBg,
-            color: p.closeColor,
-            fontSize: '11px',
-            lineHeight: 1,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          ✕
-        </button>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: '6px' }}>
-          <a
-            href={CREATOR_LINKEDIN_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hc-credit-row"
+            className="hc-orb-bubble pos-left"
+            title="Built with Antigravity"
             style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '8px',
-              padding: '8px 10px',
-              borderRadius: '12px',
-              background: p.liRowBg,
-              border: p.liRowBorder,
-              color: p.textPrimary,
-              textDecoration: 'none',
+              background: palette.glassBg,
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              border: palette.glassBorder,
+              boxShadow: palette.glassShadow,
+              color: palette.textPrimary,
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-              <span
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '8px',
-                  background: '#0a66c2',
-                  color: '#ffffff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(10, 102, 194, 0.35)',
-                }}
-              >
-                <LinkedInGlyph size={14} />
-              </span>
-              <span>
-                <span style={{ display: 'block', fontSize: '0.62rem', color: p.liLabel, fontWeight: 700, lineHeight: 1.15 }}>Creator</span>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Om Verma</span>
-              </span>
-            </span>
-            <span className="hc-credit-arrow" style={{ color: p.liLabel, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
-          </a>
-
-          {/* Feature 4a: 1-Click Copy LinkedIn */}
-          <button
-            type="button"
-            onClick={handleCopyLinkedIn}
-            title={copied ? 'Copied LinkedIn URL!' : 'Copy LinkedIn URL'}
-            className="hc-copy-btn"
-            style={{
-              padding: '0 9px',
-              borderRadius: '12px',
-              background: copied ? 'rgba(16, 185, 129, 0.16)' : p.subtlePillBg,
-              border: copied ? '1px solid rgba(16, 185, 129, 0.4)' : p.subtlePillBorder,
-              color: copied ? '#059669' : p.textPrimary,
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {copied ? '✓' : '📋'}
-          </button>
-        </div>
-
-        <a
-          href={ANTIGRAVITY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hc-credit-row"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 11px',
-            borderRadius: '12px',
-            background: p.agRowBg,
-            border: p.agRowBorder,
-            color: p.textPrimary,
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
             <span
               style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
                 background: 'linear-gradient(135deg, #BD7762 0%, #f59e0b 100%)',
                 color: '#ffffff',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.32)',
               }}
             >
-              <AntigravityGlyph size={14} />
+              <AntigravityGlyph size={12} />
             </span>
-            <span>
-              <span style={{ display: 'block', fontSize: '0.62rem', color: p.agLabel, fontWeight: 700, lineHeight: 1.15 }}>AI Engineering Partner</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Antigravity</span>
-            </span>
-          </span>
-          <span className="hc-credit-arrow" style={{ color: p.agArrow, fontSize: '0.82rem', fontWeight: 700 }}>↗</span>
-        </a>
-      </div>
+            <span>Antigravity</span>
+          </a>
+        </>
+      )}
 
-      {/* Feature 4b: Mini Kudos / Appreciation Button */}
-      <div style={{ position: 'relative', marginTop: '9px', display: 'flex', justifyContent: 'flex-end' }}>
-        {kudosPopKey > 0 && (
-          <span key={kudosPopKey} className="hc-kudos-pop">
-            +1 ✦ Thanks!
-          </span>
-        )}
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label="Toggle Creator and AI Credits Orb"
+        aria-expanded={open}
+        title="Om Verma × Antigravity"
+        className="hc-orb-btn"
+        style={{
+          background: palette.glassBg,
+          backdropFilter: 'blur(22px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+          boxShadow: palette.glassShadow,
+          color: palette.textPrimary,
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 800, fontSize: '0.78rem', letterSpacing: '-0.02em' }}>
+          <span>OV</span>
+          <span className="hc-sparkle-anim" style={{ color: '#BD7762', fontSize: '0.72rem' }}>✦</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Design 4: Top-Center Dynamic Notch / Credit Island.
+ * Compact centered notch that expands downward into a frosted drop-card with LinkedIn & Antigravity CTAs.
+ */
+function DynamicTopNotch({ palette }) {
+  const [expanded, setExpanded] = useState(false);
+  const notchRef = useRef(null);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onDown = (e) => {
+      if (notchRef.current && !notchRef.current.contains(e.target)) {
+        setExpanded(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [expanded]);
+
+  return (
+    <div ref={notchRef} className="hc-notch-wrap">
+      {!expanded ? (
         <button
           type="button"
-          onClick={handleKudos}
-          className="hc-kudos-btn"
+          onClick={() => setExpanded(true)}
+          className="hc-notch-pill"
+          title="Click to view creator & AI links"
           style={{
-            width: '100%',
-            padding: '6px 10px',
-            borderRadius: '10px',
-            background: kudosGiven ? 'rgba(189, 119, 98, 0.16)' : p.subtlePillBg,
-            border: kudosGiven ? '1px solid rgba(189, 119, 98, 0.4)' : p.subtlePillBorder,
-            color: kudosGiven ? p.headerLabel : p.textPrimary,
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
+            background: palette.glassBg,
+            backdropFilter: 'blur(22px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+            border: palette.glassBorder,
+            boxShadow: palette.glassShadow,
+            color: palette.textPrimary,
           }}
         >
-          <span>{kudosGiven ? '❤️' : '👏'}</span>
-          <span>{kudosGiven ? 'Appreciated!' : 'Send Kudos'}</span>
+          <span className="hc-sparkle-anim" style={{ color: '#BD7762' }}>
+            <AntigravityGlyph size={12} />
+          </span>
+          <span>Crafted by Om Verma • Antigravity</span>
+          <span style={{ fontSize: '0.68rem', color: palette.textMuted }}>▾</span>
         </button>
-      </div>
-    </aside>
+      ) : (
+        <div
+          className="hc-notch-card"
+          style={{
+            background: palette.glassBg,
+            backdropFilter: 'blur(26px) saturate(190%)',
+            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
+            border: palette.glassBorder,
+            boxShadow: palette.glassShadow,
+            color: palette.textPrimary,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '11px', gap: '8px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700 }}>
+              <span className="hc-sparkle-anim" style={{ color: '#BD7762' }}>
+                <AntigravityGlyph size={12} />
+              </span>
+              <span>Crafted by Om Verma • Antigravity</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-label="Collapse credit island"
+              style={{
+                width: '22px',
+                height: '22px',
+                borderRadius: '50%',
+                border: 'none',
+                background: palette.closeBg,
+                color: palette.closeColor,
+                fontSize: '11px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              ✕
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+            <a
+              href={CREATOR_LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hc-notch-cta"
+              style={{
+                background: 'linear-gradient(135deg, #0a66c2 0%, #1d4ed8 100%)',
+                color: '#ffffff',
+                boxShadow: '0 6px 16px rgba(10, 102, 194, 0.28)',
+              }}
+            >
+              <LinkedInGlyph size={13} />
+              <span>Connect on LinkedIn ↗</span>
+            </a>
+
+            <a
+              href={ANTIGRAVITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hc-notch-cta"
+              style={{
+                background: 'linear-gradient(135deg, #BD7762 0%, #c96d51 100%)',
+                color: '#ffffff',
+                boxShadow: '0 6px 16px rgba(189, 119, 98, 0.28)',
+              }}
+            >
+              <AntigravityGlyph size={13} />
+              <span>Built with Antigravity ↗</span>
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders both Design 1 (Radial Orbiting Orb) and Design 4 (Top-Center Dynamic Notch) on web.
+ */
+export function FloatingCreditCard() {
+  const location = useLocation();
+  const { theme } = useTheme();
+
+  if (Capacitor.isNativePlatform()) return null;
+  if (location.pathname === '/chat' || location.pathname === '/feedback') return null;
+
+  const palette = getSurfacePalette(theme === 'dark');
+
+  return (
+    <>
+      <DynamicTopNotch palette={palette} />
+      <RadialOrbitOrb palette={palette} />
+    </>
   );
 }
