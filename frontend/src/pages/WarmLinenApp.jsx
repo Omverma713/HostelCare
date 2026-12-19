@@ -22,6 +22,10 @@ const DEPT_ICONS = {
 };
 
 const OTA_VERSION_CHANGELOG = {
+  '1.2.2.145': [
+    'In-App Word (.docx) & Image Document Viewer directly inside DevChat',
+    'Full MIME-type mapping for .docx, .xlsx, .pptx, .csv, .zip, .apk & all formats for direct mobile open/download',
+  ],
   '1.2.2.144': [
     'Native FileBridgePlugin APK release: direct save to Downloads/HostelCare & native Open With chooser (zero Chrome redirect)',
     'Fullscreen portal PDF & code viewer with smooth pinch/zoom',

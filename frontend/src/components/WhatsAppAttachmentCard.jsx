@@ -10,6 +10,7 @@ import {
 } from '../utils/chatAttachmentStore';
 
 const PdfCanvasViewer = lazy(() => import('./PdfCanvasViewer'));
+const DocxViewer = lazy(() => import('./DocxViewer'));
 
 function formatFileSize(bytes) {
   if (!bytes || bytes <= 0) return '0 B';
@@ -66,8 +67,14 @@ export default function WhatsAppAttachmentCard({
   const isAudio =
     mimeType.startsWith('audio/') || ['MP3', 'WAV', 'OGG', 'M4A'].includes(fileExt);
   const isPdf = mimeType === 'application/pdf' || fileExt === 'PDF';
+  const isDocx =
+    fileExt === 'DOCX' ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const isImageDoc =
+    mimeType.startsWith('image/') ||
+    ['PNG', 'JPG', 'JPEG', 'WEBP', 'GIF', 'SVG'].includes(fileExt);
   const isTextLike = [
-    'TXT', 'MD', 'JSON', 'CSV', 'LOG', 'PY', 'JS', 'JSX', 'TS', 'TSX', 'HTML', 'CSS', 'XML', 'YML', 'YAML', 'C', 'CPP', 'JAVA', 'SH',
+    'TXT', 'MD', 'JSON', 'CSV', 'LOG', 'PY', 'JS', 'JSX', 'TS', 'TSX', 'HTML', 'CSS', 'XML', 'YML', 'YAML', 'C', 'CPP', 'JAVA', 'SH', 'SQL', 'ENV',
   ].includes(fileExt);
 
   useEffect(() => {
@@ -120,10 +127,27 @@ export default function WhatsAppAttachmentCard({
       return;
     }
 
+    // Open Word (.docx) directly inside app on BOTH mobile & web
+    if (isDocx) {
+      setPreviewModal({ kind: 'docx', blob: rec.blob });
+      return;
+    }
+
+    // Open image documents directly inside app
+    if (isImageDoc) {
+      const imgUrl = URL.createObjectURL(rec.blob);
+      setPreviewModal({ kind: 'image', url: imgUrl });
+      return;
+    }
+
     const isCapacitorNative = Boolean(window?.Capacitor?.isNativePlatform?.());
     const res = await openOrSaveAttachment(rec);
     if (isCapacitorNative && !hasNativeBridge && res?.method === 'browser') {
       setErrorMsg('Saved in app cache. Install latest APK to save/open in phone apps.');
+    }
+    // On desktop/web or if OS cannot open inline, also show a clean Save/Open card
+    if (!isCapacitorNative) {
+      setPreviewModal({ kind: 'binary', blob: rec.blob });
     }
   };
 
@@ -456,10 +480,34 @@ export default function WhatsAppAttachmentCard({
             </div>
             {previewModal.kind === 'text' ? (
               <pre className="wa-preview-code">{previewModal.content}</pre>
-            ) : (
+            ) : previewModal.kind === 'pdf' ? (
               <Suspense fallback={<div className="wa-pdf-status">Loading PDF reader...</div>}>
                 <PdfCanvasViewer blob={previewModal.blob} />
               </Suspense>
+            ) : previewModal.kind === 'docx' ? (
+              <Suspense fallback={<div className="wa-pdf-status">Loading Word document...</div>}>
+                <DocxViewer blob={previewModal.blob} />
+              </Suspense>
+            ) : previewModal.kind === 'image' ? (
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'auto', background: '#0b0e14' }}>
+                <img src={previewModal.url} alt={fileName} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
+              </div>
+            ) : (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '28px', textAlign: 'center', gap: '12px' }}>
+                <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: badge.bg, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.95rem' }}>
+                  {badge.label}
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '1rem' }}>{fileName}</div>
+                <div style={{ fontSize: '0.84rem', opacity: 0.72 }}>{formatFileSize(fileSize)} • Ready to save &amp; open</div>
+                <button
+                  type="button"
+                  className="wa-preview-btn"
+                  style={{ padding: '10px 18px', fontSize: '0.88rem' }}
+                  onClick={() => openOrSaveAttachment(localRecord)}
+                >
+                  ⬇ Download &amp; Open File
+                </button>
+              </div>
             )}
           </div>
         </div>,
